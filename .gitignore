@@ -103,3 +103,6 @@ hs_err_pid*.log
 # Agent 本地工作约定，不进公开仓库（11-22 他要求撤下）
 /AGENTS.md
 /CLAUDE.md
+
+# API 兼容性扫描的默认输出（tools/api_compat/scan.py）
+api-compat-report.txt

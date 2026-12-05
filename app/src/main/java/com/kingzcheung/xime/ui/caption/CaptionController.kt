@@ -589,7 +589,12 @@ class CaptionController(context: Context) : CaptionInferenceClient.Listener {
             (app.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator
             else @Suppress("DEPRECATION") app.getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator
         runCatching {
-            vibrator.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 400, 200, 400, 200, 400), -1))
+            if (AndroidPlatform.vibrationEffects) {
+                vibrator.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 400, 200, 400, 200, 400), -1))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(2000)
+            }
         }
     }
 

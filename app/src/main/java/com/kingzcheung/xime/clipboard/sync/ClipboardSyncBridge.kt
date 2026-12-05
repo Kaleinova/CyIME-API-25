@@ -7,6 +7,7 @@ import android.util.Log
 import android.widget.Toast
 import com.kingzcheung.xime.clipboard.VerificationCodeSmsReceiver
 import com.kingzcheung.xime.clipboard.ClipboardManager
+import com.kingzcheung.xime.clipboard.clipTimestamp
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
 import com.kingzcheung.xime.plugin.core.api.ClipboardSyncPlugin
 import com.kingzcheung.xime.plugin.core.sync.ClipboardSyncSession
@@ -61,7 +62,7 @@ class ClipboardSyncBridge(
         private var lastRead: SyncClipboardSnapshot? = null
 
         override fun read(): SyncClipboardSnapshot {
-            val stamp = try { systemClipboard.primaryClipDescription?.timestamp ?: 0L } catch (_: SecurityException) {
+            val stamp = try { systemClipboard.primaryClipDescription.clipTimestamp() } catch (_: SecurityException) {
                 return SyncClipboardSnapshot(null, 0, sensitive = true)
             }
             lastRead?.takeIf { stamp != 0L && it.revision == stamp }?.let { return it }
@@ -74,7 +75,7 @@ class ClipboardSyncBridge(
             // A copy made while the keyboard was private (password field, incognito) stays on this phone,
             // like one the system marks sensitive: history may keep it hidden (#95), sync never sends it.
             // 「允许其他设备连接本机」 already follows the same rule.
-            return SyncClipboardSnapshot(text, description?.timestamp ?: 0,
+            return SyncClipboardSnapshot(text, description.clipTimestamp(),
                 description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true ||
                     description?.label == VerificationCodeSmsReceiver.CLIP_LABEL ||
                     com.kingzcheung.xime.settings.IncognitoState.active ||

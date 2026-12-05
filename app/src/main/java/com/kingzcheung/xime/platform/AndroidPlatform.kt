@@ -211,6 +211,42 @@ object AndroidPlatform {
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.R)
     val processExitReasons: Boolean = has(PlatformFeature.PROCESS_EXIT_REASONS)
 
+    // —— minSdk 25 上迟早会遇到的旧系统（不登记进 PlatformFeature：它们低于 28，
+    //     summary() 的「有/没有」对比是给 28 以上看的；这里只作为调用处的 lint 守卫）——
+    /** 通知渠道（API 26）。低版本直接发通知，不建渠道。 */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    val notificationChannels: Boolean = sdk >= Build.VERSION_CODES.O
+    /** `Application.getProcessName()`（API 28）。低版本读 /proc/self/cmdline，见 util/ProcessNames.kt。 */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
+    val applicationProcessName: Boolean = sdk >= Build.VERSION_CODES.P
+    /** 刘海/挖孔区适配（`LayoutParams.layoutInDisplayCutoutMode`，API 28）。 */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
+    val displayCutout: Boolean = sdk >= Build.VERSION_CODES.P
+    /** `VibrationEffect` 与振幅控制（API 26）。低版本只能用 `Vibrator.vibrate(ms)`。 */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    val vibrationEffects: Boolean = sdk >= Build.VERSION_CODES.O
+    /** 实体键盘是否启用（`InputDevice.isEnabled()`，API 27）。 */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O_MR1)
+    val inputDeviceEnabled: Boolean = sdk >= Build.VERSION_CODES.O_MR1
+    /** `AudioFocusRequest`（API 26）；更老的系统只能直接改媒体音量。 */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    val audioFocusRequest: Boolean = sdk >= Build.VERSION_CODES.O
+    /** 「安装未知应用」权限（`PackageManager.canRequestPackageInstalls()`，API 26）。 */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    val requestPackageInstalls: Boolean = sdk >= Build.VERSION_CODES.O
+    /** `ValueAnimator.areAnimatorsEnabled()`（API 26）；更老的系统读 ANIMATOR_DURATION_SCALE。 */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    val animatorsEnabled: Boolean = sdk >= Build.VERSION_CODES.O
+    /** 剪贴板时间戳（`ClipDescription.getTimestamp()`，API 26）；更老的系统没有，按「时间未知」处理。 */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    val clipTimestamps: Boolean = sdk >= Build.VERSION_CODES.O
+    /** `PackageInfo.signingInfo` 与 `longVersionCode`（API 28）；更老的系统用已废弃的 `versionCode`。 */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
+    val packageSigningInfo: Boolean = sdk >= Build.VERSION_CODES.P
+    /** `InputMethodService.requestShowSelf()`（API 28）；更老的系统只能等框架自己弹出。 */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
+    val requestShowSelf: Boolean = sdk >= Build.VERSION_CODES.P
+
     // —— 调试测量 ——
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.Q)
     val asyncTrace: Boolean = has(PlatformFeature.ASYNC_TRACE)

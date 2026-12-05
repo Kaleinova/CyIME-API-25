@@ -224,7 +224,7 @@ class FeedbackManager(private val context: Context) {
     private var prefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
     fun initialize() {
-        hasAmplitudeControl = vibrator.hasAmplitudeControl()
+        hasAmplitudeControl = AndroidPlatform.vibrationEffects && vibrator.hasAmplitudeControl()
         if (AndroidPlatform.hapticQuery) {
             android.util.Log.i(
                 "FeedbackManager",
@@ -435,10 +435,19 @@ class FeedbackManager(private val context: Context) {
         }
         if (duration != 0L) {
             // 自定义时长只在「启用」里有；和上面一样经 vibrateTouch 标用途（三星照旧不标）。
-            vibrateTouch(VibrationEffect.createOneShot(duration,
-                if (hasAmplitudeControl && amplitude != 0) amplitude else VibrationEffect.DEFAULT_AMPLITUDE))
+            vibrateTimed(duration, if (hasAmplitudeControl && amplitude != 0) amplitude else VibrationEffect.DEFAULT_AMPLITUDE)
         } else {
             view.performHapticFeedback(hfc, systemHapticFlags())
+        }
+    }
+
+    /** API 26 才有 VibrationEffect；更老的机器退回 `vibrate(ms)`（没有振幅控制，震动时长照给）。 */
+    private fun vibrateTimed(durationMs: Long, amplitude: Int) {
+        if (AndroidPlatform.vibrationEffects) {
+            vibrateTouch(VibrationEffect.createOneShot(durationMs, amplitude))
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(durationMs)
         }
     }
 
@@ -537,7 +546,12 @@ class FeedbackManager(private val context: Context) {
         val duration = if (custom && pressDuration != 0L) pressDuration
             else fallbackPulseMs(samsungTuned, hasAmplitudeControl, longPress = false, light = false)
         val amplitude = if (hasAmplitudeControl && pressAmp != 0) pressAmp else VibrationEffect.DEFAULT_AMPLITUDE
-        vibrator.vibrate(VibrationEffect.createOneShot(duration, amplitude))
+        if (AndroidPlatform.vibrationEffects) {
+            vibrator.vibrate(VibrationEffect.createOneShot(duration, amplitude))
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(duration)
+        }
     }
 }
 

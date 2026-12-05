@@ -16,7 +16,7 @@ import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.text.SimpleDateFormat
-import java.util.Base64
+import com.kingzcheung.xime.util.Base64Compat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -188,7 +188,7 @@ object OnlineSpeechApi {
 
     /** 对话接口识别的请求体：一条用户消息只带音频；语种只给中文、英文，其他交给接口自己认。 */
     internal fun chatAudioBody(model: String, wav: ByteArray, language: InputLanguage): JSONObject {
-        val audio = JSONObject().put("data", "data:audio/wav;base64," + Base64.getEncoder().encodeToString(wav)).put("format", "wav")
+        val audio = JSONObject().put("data", "data:audio/wav;base64," + Base64Compat.encode(wav)).put("format", "wav")
         val content = JSONArray().put(JSONObject().put("type", "input_audio").put("input_audio", audio))
         return JSONObject().put("model", model)
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
@@ -275,7 +275,7 @@ object OnlineSpeechApi {
         val body = when {
             config.bodyTemplate.isNotBlank() -> {
                 // Replace complete JSON string values so model names and audio cannot break the JSON.
-                val body = config.bodyTemplate.replace("\"{{audio}}\"", JSONObject.quote(Base64.getEncoder().encodeToString(wav)))
+                val body = config.bodyTemplate.replace("\"{{audio}}\"", JSONObject.quote(Base64Compat.encode(wav)))
                     .replace("\"{{model}}\"", JSONObject.quote(config.model))
                     .replace("\"{{language}}\"", JSONObject.quote(language.id))
                 require("\"{{audio}}\"" in config.bodyTemplate) { "请求体缺少 {{audio}} 字段值" }
@@ -283,7 +283,7 @@ object OnlineSpeechApi {
                 body.toRequestBody("application/json".toMediaType())
             }
             // 语种不传：中英混说、方言都交给接口自己认。
-            isTokenHub(url) -> JSONObject().put("model", config.model).put("data", Base64.getEncoder().encodeToString(wav))
+            isTokenHub(url) -> JSONObject().put("model", config.model).put("data", Base64Compat.encode(wav))
                 .put("voice_encode_format", "wav").toString().toRequestBody("application/json".toMediaType())
             chat -> chatAudioBody(config.model, wav, language).toString().toRequestBody("application/json".toMediaType())
             // DeepSeek：文档只列 file 一个字段，不多传 model、language、response_format。

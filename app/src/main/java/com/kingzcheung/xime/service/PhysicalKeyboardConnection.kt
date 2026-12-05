@@ -2,11 +2,19 @@ package com.kingzcheung.xime.service
 
 import android.view.InputDevice
 import android.view.KeyEvent
+import com.kingzcheung.xime.platform.AndroidPlatform
 
 /** Configuration.keyboard can describe virtual/OEM keys and can lag hot-plug events. */
 internal fun isTextKeyboardCandidate(device: InputDevice): Boolean =
-    device.isEnabled && !device.isVirtual && device.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC &&
+    keyboardConnected(device) && !device.isVirtual && device.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC &&
         device.supportsSource(InputDevice.SOURCE_KEYBOARD)
+
+/**
+ * `InputDevice.isEnabled()` 是 API 27 才有的；更老的系统（如 Android 7.1）没有这个信息，
+ * 按「已连接就算」处理，别把整台机当成没有实体键盘。
+ */
+private fun keyboardConnected(device: InputDevice): Boolean =
+    !AndroidPlatform.inputDeviceEnabled || device.isEnabled
 
 /**
  * 接着的设备里有没有能打字的实体键盘。系统说的「字母键盘」只看设备声明有没有 Q 键：

@@ -14,7 +14,7 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
-import java.util.Base64
+import com.kingzcheung.xime.util.Base64Compat
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -224,7 +224,7 @@ internal object VolcengineSpeechApi {
     private fun flash(client: OkHttpClient, url: String, headers: Map<String, String>, pcm: ByteArray,
                       httpError: (Int, String?) -> String): String {
         val body = requestJson().apply {
-            getJSONObject("audio").put("data", Base64.getEncoder().encodeToString(OnlineSpeechApi.wav(pcm)))
+            getJSONObject("audio").put("data", Base64Compat.encode(OnlineSpeechApi.wav(pcm)))
                 .put("format", "wav").remove("codec")
         }.toString().toRequestBody("application/json".toMediaType())
         val request = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }

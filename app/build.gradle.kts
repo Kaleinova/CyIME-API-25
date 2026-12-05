@@ -385,7 +385,9 @@ dependencies {
     implementation(platform("io.github.rosemoe:editor-bom:0.24.6"))
     implementation("io.github.rosemoe:editor")
     implementation("io.github.rosemoe:language-textmate")
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    // nio 变体：minSdk 25 的机器上没有 java.nio.file（API 26 才有），而 StorageStats/StorageHousekeeping、
+    // 各 schema 安装走的 Files.move 都靠它；基础版 desugar_jdk_libs 不含 java.nio.file，必须用 _nio。
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     // Compose 仪器测试需要一个独立宿主 Activity，仅加入 debug 变体。

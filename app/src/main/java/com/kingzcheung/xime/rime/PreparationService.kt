@@ -105,7 +105,7 @@ class PreparationService : Service() {
 
     private fun notification(state: PreparationProgress.State): Notification {
         val manager = getSystemService(NotificationManager::class.java)
-        if (manager?.getNotificationChannel(CHANNEL) == null)
+        if (AndroidPlatform.notificationChannels && manager?.getNotificationChannel(CHANNEL) == null)
             manager?.createNotificationChannel(NotificationChannel(CHANNEL, "准备词库", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "首次使用时准备词库，完成后通知自动消失"
                 setShowBadge(false)

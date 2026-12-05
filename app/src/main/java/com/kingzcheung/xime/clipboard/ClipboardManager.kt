@@ -94,7 +94,10 @@ class ClipboardManager private constructor(private val context: Context) {
          */
         internal fun shouldReadOnOpen(timestamp: Long, lastRead: Long, now: Long, smsCode: Boolean, plainText: Boolean,
             missed: Boolean = false): Boolean =
-            timestamp != lastRead && (smsCode || missed || !plainText || now - timestamp < RECENT_CLIP_ON_OPEN_MS)
+            // 旧系统（API 26 之前）没有复制时间：clipTimestamp() 给 0 表示「不知道是哪一条」，按没读过处理；
+            // 次数由调用处的 openCheckDue/OPEN_READ_TRIES 限制，不会每次按键都读。
+            if (timestamp == 0L) true
+            else timestamp != lastRead && (smsCode || missed || !plainText || now - timestamp < RECENT_CLIP_ON_OPEN_MS)
 
         /**
          * 一条复制里记进历史的文字：按顺序找第一项不空的文字、链接、intent，都没有再让系统转成文字。
@@ -208,7 +211,7 @@ class ClipboardManager private constructor(private val context: Context) {
             if (clipData != null && clipData.itemCount > 0) {
                 val item = clipData.getItemAt(0)
                 // 系统标记为敏感（如密码管理器复制的密码）或无痕中：不进入历史、图片预览与同步。
-                val clipKey = PrivateClipMemory.key(clipData.description.timestamp,
+                val clipKey = PrivateClipMemory.key(clipData.description.clipTimestamp(),
                     item.text ?: item.uri?.toString() ?: item.intent?.toUri(0))
                 val sensitive = clipData.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
                 val manualIncognito = com.kingzcheung.xime.settings.SettingsPreferences.isIncognito(context)
@@ -239,7 +242,7 @@ class ClipboardManager private constructor(private val context: Context) {
                 }, imageMime)
                 val imageSource = imageSources.firstOrNull()
                 if (imageSource != null) {
-                    lastReadClipTimestamp = clipData.description.timestamp
+                    lastReadClipTimestamp = clipData.description.clipTimestamp()
                     // 图片粘贴失败时写入系统剪贴板是兼容回退，不是用户新复制。
                     // Pictures copied as passwords are never kept, switch or not.
                     if (private || secret || clipData.description.label == INTERNAL_IMAGE_CLIP_LABEL) {
@@ -253,7 +256,7 @@ class ClipboardManager private constructor(private val context: Context) {
                     }
                     fun mimeOf(source: CopiedImageSource) = source.resolvedMime?.takeIf { it.startsWith("image/") } ?: imageMime ?: "image/png"
                     // 一次复制了几张图（相册多选）：每张都记进图片历史，只给第一张弹提示（#174）。
-                    images.capture(Uri.parse(imageSource.uri), clipData.description.timestamp, mimeOf(imageSource),
+                    images.capture(Uri.parse(imageSource.uri), clipData.description.clipTimestamp(), mimeOf(imageSource),
                         more = imageSources.drop(1).map { Uri.parse(it.uri) to mimeOf(it) })
                     return
                 }
@@ -269,10 +272,10 @@ class ClipboardManager private constructor(private val context: Context) {
                     } + " sensitive=" + sensitive + " privacy=" + privacy + " empty=" + text.isNullOrEmpty())
                 if (!text.isNullOrEmpty()) {
                     // 读到内容才算读过：系统不给读时拿到的是空的，弹出键盘时还要补读。
-                    lastReadClipTimestamp = clipData.description.timestamp
+                    lastReadClipTimestamp = clipData.description.clipTimestamp()
                     if (clipData.description.label == VerificationCodeSmsReceiver.CLIP_LABEL && VerificationCodeExtractor.isCode(text)) {
                         // Automatic SMS codes stay in memory and never enter history or sync.
-                        val timestamp = clipData.description.timestamp
+                        val timestamp = clipData.description.clipTimestamp()
                         val expiresAt = smsCodeExpiresAt(timestamp,
                             clipData.description.extras?.getLong(CODE_EXPIRES_EXTRA, 0L) ?: 0L)
                         val remaining = expiresAt - System.currentTimeMillis()
@@ -325,7 +328,7 @@ class ClipboardManager private constructor(private val context: Context) {
         if (_verificationCode.value?.timestamp == timestamp) _verificationCode.value = null
         runCatching {
             val description = androidClipboardManager.primaryClipDescription
-            if (description?.label == VerificationCodeSmsReceiver.CLIP_LABEL && description.timestamp == timestamp) {
+            if (description?.label == VerificationCodeSmsReceiver.CLIP_LABEL && description.clipTimestamp() == timestamp) {
                 androidClipboardManager.clearPrimaryClip()
             }
         }.onFailure { Log.w(TAG, "Could not clear expired SMS code", it) }
@@ -387,7 +390,7 @@ class ClipboardManager private constructor(private val context: Context) {
             lastOpenCheckAt = now
         }
         val description = runCatching { androidClipboardManager.primaryClipDescription }.getOrNull() ?: return
-        val timestamp = description.timestamp
+        val timestamp = description.clipTimestamp()
         if (timestamp != openTriedClip) { openTriedClip = timestamp; openTries = 0 }
         // 打开剪贴板面板就是要看刚复制的：不受弹出键盘的补读次数限制，读过的照样不再读。
         if (openTries >= OPEN_READ_TRIES && !boardOpened) return
@@ -396,7 +399,7 @@ class ClipboardManager private constructor(private val context: Context) {
         }
         if (shouldReadOnOpen(timestamp, lastReadClipTimestamp, System.currentTimeMillis(),
                 smsCode = description.label == VerificationCodeSmsReceiver.CLIP_LABEL, plainText = plainText,
-                missed = timestamp >= listeningSince)
+                missed = timestamp <= 0 || timestamp >= listeningSince)
         ) {
             openTries++
             readClipboard(retries = 0, live = false)
@@ -1042,7 +1045,7 @@ class ClipboardManager private constructor(private val context: Context) {
         }
         androidClipboardManager.setPrimaryClip(clip)
         // 键盘没在监听（不是当前输入法）时也要按时清掉。
-        val timestamp = runCatching { androidClipboardManager.primaryClipDescription?.timestamp }.getOrNull() ?: return
+        val timestamp = runCatching { androidClipboardManager.primaryClipDescription.clipTimestamp() }.getOrNull() ?: return
         Handler(Looper.getMainLooper()).postDelayed({ expireSmsCode(timestamp) }, ttlMs)
     }
 

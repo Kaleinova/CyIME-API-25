@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.kingzcheung.xime.platform.AndroidPlatform
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.util.FileLogger
 
@@ -99,6 +100,12 @@ internal class VoiceAudioFocus(
             }
             if (mode == VoiceOtherAudio.DUCK) {
                 lowerMusic(manager)
+                return
+            }
+            if (!AndroidPlatform.audioFocusRequest) {
+                // AudioFocusRequest 是 API 26 才有的；更老的系统直接按「拿不到焦点」处理，临时静音媒体。
+                FileLogger.w(TAG, "mode=${mode.id}: no AudioFocusRequest before API 26, muting media instead")
+                muteMusic(manager)
                 return
             }
             val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)

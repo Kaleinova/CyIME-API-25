@@ -297,13 +297,22 @@ object AppUpdater {
     /** 装之前先自己看一遍：是 CyIME、比现在的新、签名一致；否则系统安装程序只会报一句看不懂的冲突。 */
     private fun verifyApk(context: Context, apk: File): String? {
         val pm = context.packageManager
-        val archive = pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES)
+        // GET_SIGNING_CERTIFICATES、signingInfo、longVersionCode 都是 API 28 的；
+        // 更老的系统（如 Android 7.1）只能拿已废弃的 versionCode，签名一致性交给系统安装程序把关。
+        val signingInfo = com.kingzcheung.xime.platform.AndroidPlatform.packageSigningInfo
+        val flag = if (signingInfo) PackageManager.GET_SIGNING_CERTIFICATES
+            else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+        val archive = pm.getPackageArchiveInfo(apk.path, flag)
             ?: return "下载的安装包打不开，请重新下载"
         if (archive.packageName != context.packageName) return "下载的文件不是 CyIME 安装包"
-        val installed = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-        if (archive.longVersionCode <= installed.longVersionCode) return "下载的安装包不比现在装的新，不用更新"
-        val newSigners = archive.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
-        val oldSigners = installed.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
+        val installed = pm.getPackageInfo(context.packageName, flag)
+        val archiveCode = if (signingInfo) archive.longVersionCode
+            else @Suppress("DEPRECATION") archive.versionCode.toLong()
+        val installedCode = if (signingInfo) installed.longVersionCode
+            else @Suppress("DEPRECATION") installed.versionCode.toLong()
+        if (archiveCode <= installedCode) return "下载的安装包不比现在装的新，不用更新"
+        val newSigners = if (signingInfo) archive.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet() else null
+        val oldSigners = if (signingInfo) installed.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet() else null
         // 个别系统读不出安装包的签名时交给系统安装程序把关。
         if (!newSigners.isNullOrEmpty() && !oldSigners.isNullOrEmpty() && newSigners != oldSigners) {
             return "安装包的签名和现在装的不一样，不能覆盖安装"
@@ -316,7 +325,8 @@ object AppUpdater {
      */
     fun install(context: Context, file: File): Boolean {
         val pm = context.packageManager
-        if (!pm.canRequestPackageInstalls()) {
+        // 「安装未知应用」是 API 26 起才有的权限；更老的系统由安装器自己问。
+        if (com.kingzcheung.xime.platform.AndroidPlatform.requestPackageInstalls && !pm.canRequestPackageInstalls()) {
             val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { context.startActivity(intent) }

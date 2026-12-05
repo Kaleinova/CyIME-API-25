@@ -11,6 +11,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
 import com.kingzcheung.xime.clipboard.ClipboardManager
+import com.kingzcheung.xime.clipboard.clipTimestamp
 import com.kingzcheung.xime.clipboard.VerificationCodeSmsReceiver
 import com.kingzcheung.xime.plugin.SecureValueCipher
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
@@ -33,7 +34,7 @@ import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.Base64
+import com.kingzcheung.xime.util.Base64Compat
 import java.util.Date
 import java.util.UUID
 import javax.net.ssl.SSLEngine
@@ -269,7 +270,7 @@ object DeviceHost {
             .put("endpoints", endpoints).put("certificate_sha256", fingerprint)
             .put("pairing_id", offer.pairingId).put("secret", offer.secret)
             .put("expires_at", System.currentTimeMillis() / 1000 + OFFER_MS / 1000)
-        val text = "cyime://pair?v=2&data=" + Base64.getUrlEncoder().withoutPadding().encodeToString(json.toString().toByteArray(Charsets.UTF_8))
+        val text = "cyime://pair?v=2&data=" + Base64Compat.encodeUrlSafe(json.toString().toByteArray(Charsets.UTF_8))
         _offer.value = text
         return text
     }
@@ -292,7 +293,7 @@ object DeviceHost {
             .map { it.hostAddress.orEmpty() }.filter { it.isNotEmpty() }.distinct()
     }.getOrDefault(emptyList())
 
-    private fun token(): String = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { random.nextBytes(it) })
+    private fun token(): String = Base64Compat.encodeUrlSafe(ByteArray(32).also { random.nextBytes(it) })
     private fun hash(token: String) = ClipboardProfile.sha256Hex(token.toByteArray(Charsets.UTF_8))
 
     private fun loadDevices(): List<HostedDevice> {
@@ -462,7 +463,7 @@ object DeviceHost {
     private fun readClipboardText(): ClipboardProfile? = runBlocking(Dispatchers.Main) {
         if (IncognitoState.active || SettingsPreferences.isIncognito(context)) return@runBlocking null
         val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as AndroidClipboardManager
-        val stamp = try { manager.primaryClipDescription?.timestamp ?: 0L } catch (_: SecurityException) { return@runBlocking null }
+        val stamp = try { manager.primaryClipDescription.clipTimestamp() } catch (_: SecurityException) { return@runBlocking null }
         lastServed?.takeIf { stamp != 0L && it.first == stamp }?.let { return@runBlocking it.second }
         val clip = try { manager.primaryClip } catch (_: SecurityException) { null } ?: return@runBlocking null
         val description = clip.description
@@ -474,7 +475,7 @@ object DeviceHost {
             if (com.kingzcheung.xime.contacts.ContactSuggestions.isContactText(text)) return@profile null
             ClipboardProfile.fromText(text).takeIf { it.size <= MAX_TEXT }
         }
-        lastServed = (description?.timestamp ?: 0L) to profile
+        lastServed = description.clipTimestamp() to profile
         profile
     }
 

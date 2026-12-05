@@ -1281,9 +1281,11 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 Toast.makeText(this@XimeInputMethodService, "CyIME 不是官方安装包，可能被人改过，请从官方下载页重装", Toast.LENGTH_LONG).show()
             }
         }
-        // 允许 IME 窗口绘制到摄像头挖孔/刘海区域（横屏时背景覆盖全屏）
-        window.window?.attributes?.layoutInDisplayCutoutMode =
-            android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        // 允许 IME 窗口绘制到摄像头挖孔/刘海区域（横屏时背景覆盖全屏）。layoutInDisplayCutoutMode 是 API 28 的字段。
+        if (com.kingzcheung.xime.platform.AndroidPlatform.displayCutout) {
+            window.window?.attributes?.layoutInDisplayCutoutMode =
+                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
         savedStateRegistryController.performRestore(null)
         window.window?.decorView?.setViewTreeLifecycleOwner(this)
         window.window?.decorView?.setViewTreeSavedStateRegistryOwner(this)
@@ -3805,7 +3807,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             // requiring the user to refocus the editor. Esc itself stays inside IME.
             if (!isInputViewShown && currentInputConnection != null &&
                 (keyCodeToKey(keyCode, e.isShiftPressed) != null || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
-                requestShowSelf(0)
+                // requestShowSelf 是 API 28 的；更老的系统没有这个入口，等用户点输入框再弹。
+                if (com.kingzcheung.xime.platform.AndroidPlatform.requestShowSelf) requestShowSelf(0)
             }
             // 实体键盘打注音（大千）：数字行、, . / ; - 是注音键，空格跟在音节后面是第一声（jp4wu = ㄨㄣˋㄊㄧ 問題，用户 11-18）。
             // 不在这里当选候选、翻页或标点：交给按键队列按当时的编码判断，收不下的照原来的路走（ImeKeyRouter.routeZhuyinHardwareKey）。
@@ -5641,7 +5644,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         voicePillSelfShow = true
         uiState.value = uiState.value.copy(voiceCollapsed = true, handwritingExpanded = false)
         applyWindowBackground()
-        requestShowSelf(0)
+        // requestShowSelf 是 API 28 的；更老的系统弹不出来，靠下面的超时把麦克风收掉。
+        if (com.kingzcheung.xime.platform.AndroidPlatform.requestShowSelf) requestShowSelf(0)
         // 系统不让弹出时，麦克风不能在没有任何界面的情况下一直开着。
         mainHandler.postDelayed(stopVoiceIfStillHidden, VOICE_PILL_SHOW_TIMEOUT_MS)
     }

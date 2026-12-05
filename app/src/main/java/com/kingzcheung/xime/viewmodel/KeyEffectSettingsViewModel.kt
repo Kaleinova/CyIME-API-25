@@ -57,7 +57,7 @@ class KeyEffectSettingsViewModel(application: Application) : AndroidViewModel(ap
             @Suppress("DEPRECATION")
             context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator
         }
-        val hasAmp = vibrator.hasAmplitudeControl()
+        val hasAmp = AndroidPlatform.vibrationEffects && vibrator.hasAmplitudeControl()
         val primitives = AndroidPlatform.hapticQuery &&
             vibrator.areAllPrimitivesSupported(android.os.VibrationEffect.Composition.PRIMITIVE_CLICK,
                 android.os.VibrationEffect.Composition.PRIMITIVE_TICK)

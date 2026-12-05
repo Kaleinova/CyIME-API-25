@@ -67,9 +67,20 @@ Windows PowerShell 里中文输出会变成乱码（控制台是 GBK），先 `c
 
 ## CI
 
-`.github/workflows/api25-compat.yml`：JDK 25 → 装 NDK 29 / CMake 3.22.1 / build-tools 35 →
+`.github/workflows/api25-compat.yml`：JDK 21 → 装 NDK 29 / CMake 3.22.1 / build-tools 35 →
 单元测试（含 `PlatformApiGuardTest`、`AndroidPlatformTest`）→ 只打 arm64-v8a →
 扫 dex 过闸门 → 上传 APK 与报告。
+
+**失败时怎么读**：job 日志的 REST 接口要 admin 权限（公开仓库也返回 403），所以
+`scan.py --annotations`（CI 里设了 `GITHUB_ACTIONS=true` 会自动开）会把每条新增条目写成
+GitHub Actions annotation，公开可读：
+
+```
+https://api.github.com/repos/<owner>/<repo>/check-runs/<check_run_id>/annotations
+```
+
+annotation 里带着「API 级别 + 类.成员 + 调用方类」，够直接定位，不用下载 artifact；
+artifact `api-compat-report` 只是留全量清单（113 条 + 数量）。
 
 ## 两个必须自带的本地文件（CI 上同样需要）
 

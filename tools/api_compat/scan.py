@@ -142,6 +142,18 @@ def format_line(owner: str, member: str, required: int) -> str:
     return f"API{required}\t{owner}\t{member}"
 
 
+def emit_github(level: str, title: str, message: str) -> None:
+    """打印 GitHub Actions 的 workflow command，变成 check-run annotation。
+
+    job 日志的 REST 接口要 admin 权限（公开仓库也读不到），annotation 是公开可读的：
+    失败时不用下载 artifact、也不用人工贴日志，直接读
+    /repos/<owner>/<repo>/check-runs/<id>/annotations 就能知道是哪几条、谁调的。
+    """
+    message = message.replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+    title = title.replace("%", "%25").replace("\r", "").replace("\n", " ")[:120]
+    print(f"::{level} title={title}::{message[:4000]}")
+
+
 def read_baseline(path: str) -> set[tuple[str, str]]:
     known: set[tuple[str, str]] = set()
     if not os.path.isfile(path):
@@ -168,6 +180,8 @@ def main() -> int:
     parser.add_argument("--max-sdk", type=int, default=25, help="minSdk；高于它的调用都列出来")
     parser.add_argument("--prefixes", default=",".join(DEFAULT_PREFIXES), help="只统计这些包名开头的调用方")
     parser.add_argument("--report", default="api-compat-report.txt", help="完整清单输出路径")
+    parser.add_argument("--annotations", action="store_true",
+                        help="把结果写成 GitHub Actions annotation（CI 里默认开，GITHUB_ACTIONS=true 时自动启用）")
     args = parser.parse_args()
 
     if not shutil.which(args.dexdump) and not os.path.isfile(args.dexdump):
@@ -210,9 +224,13 @@ def main() -> int:
     baseline = read_baseline(args.baseline)
     new_entries = sorted(known - baseline)
     gone_entries = sorted(baseline - known)
+    annotate = args.annotations or os.environ.get("GITHUB_ACTIONS") == "true"
 
     print(f"扫描完成：{len(current)} 条越级调用（minSdk {args.max_sdk}），基线 {len(baseline)} 条")
     print(f"完整清单：{args.report}")
+    if annotate:
+        emit_github("notice", "API 兼容性扫描",
+                    f"越级调用 {len(current)} 条，基线 {len(baseline)} 条，新增 {len(new_entries)} 条")
     if gone_entries:
         print(f"基线里已不再出现的 {len(gone_entries)} 条（可以收缩基线）：")
         for owner, member in gone_entries[:10]:
@@ -220,12 +238,22 @@ def main() -> int:
     if new_entries:
         print("")
         print(f"发现 {len(new_entries)} 条基线里没有的越级调用（会导致低版本 NoSuchMethodError/NoSuchFieldError）：")
+        details = []
         for owner, member in new_entries:
             required = next(req for (o, m, req) in current if (o, m) == (owner, member))
-            callers = found[(owner, member, required)][2]
-            print(f"  API{required}  {owner}.{member}    ← {', '.join(sorted(callers))}")
+            callers = ", ".join(sorted(found[(owner, member, required)][2]))
+            print(f"  API{required}  {owner}.{member}    ← {callers}")
+            details.append(f"API{required} {owner}.{member} ← {callers}")
+            if annotate:
+                emit_github("error", f"API{required} {owner}",
+                            f"{member}\n调用处：{callers}\n"
+                            f"要么加 AndroidPlatform 守卫，要么确认安全后 --write-baseline 更新基线")
         print("")
         print("要么在调用处加 AndroidPlatform 守卫/换低版本 API，要么确认安全后用 --write-baseline 更新基线。")
+        if annotate:
+            emit_github("error", f"新增 {len(new_entries)} 条越级调用",
+                        "\n".join(details) + f"\n完整清单（{len(current)} 条）在 artifact api-compat-report，"
+                        f"但上面这些已经够定位了。")
         return 1
     print("没有新增越级调用。")
     return 0

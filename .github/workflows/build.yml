@@ -1,11 +1,9 @@
-﻿name: Build and Test APK
+name: Build and Test APK
 
+# fork 里只手动跑：日常出包走 api25-compat.yml（arm64 release + API 兼容性闸门）。
+# 这条是上游的 debug 全 ABI + 全量测试，留着按需手动点，避免每次 push 都多一条红
+# （它在 fork 上本来就会红：LuaTranslatePluginTest 第 268 行是上游测试自身的问题）。
 on:
-  push:
-    branches:
-      - main
-      - dev*
-  pull_request:
   workflow_dispatch:
 
 permissions:

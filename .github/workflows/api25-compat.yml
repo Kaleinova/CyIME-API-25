@@ -177,19 +177,37 @@ jobs:
             --console=plain --no-daemon
 
       - name: API compatibility gate (minSdk 25)
+        # 闸门失败时不要只留一个 exit code 1：scan.py 会把每条新增条目写成 annotation
+        # （公开可读，不需要鉴权下载 artifact），输出同时 tee 一份给下一步兜底。
         run: |
           DEXDUMP=$(ls "$ANDROID_HOME"/build-tools/*/dexdump | tail -1)
           API_XML="$ANDROID_HOME/platforms/android-36/data/api-versions.xml"
           APK=$(ls app/build/outputs/apk/release/CyIME-*-$ANDROID_ABI.apk | head -1)
           echo "扫描 $APK"
           mkdir -p app/build/api-compat
+          set -o pipefail
           python3 tools/api_compat/scan.py \
             --apk "$APK" \
             --mapping app/build/outputs/mapping/release/mapping.txt \
             --api-xml "$API_XML" \
             --dexdump "$DEXDUMP" \
             --baseline tools/api_compat/baseline.txt \
-            --report app/build/api-compat/report.txt
+            --annotations \
+            --report app/build/api-compat/report.txt 2>&1 | tee /tmp/api-compat.log
+
+      - name: API compatibility failure summary
+        if: failure()
+        # scan.py 自己起不来（python 报错、APK 没打出来等）时才走到这里：把日志尾部也变成 annotation。
+        run: |
+          python3 - <<'PY'
+          try:
+              with open("/tmp/api-compat.log", encoding="utf-8", errors="replace") as handle:
+                  tail = [line.rstrip() for line in handle if line.strip()][-25:]
+          except OSError:
+              tail = ["没有 /tmp/api-compat.log（闸门根本没跑到）"]
+          for line in tail:
+              print("::error::" + line.replace("%", "%25").replace("\r", "")[:900])
+          PY
 
       - name: Verify APK signature (v1 + v2)
         run: |

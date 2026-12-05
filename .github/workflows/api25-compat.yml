@@ -119,16 +119,17 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Unit tests (含 API 守卫测试)
-        # tee 一份输出，失败时由下一步把它变成 check-run annotation ——
-        # job 日志的 REST 接口要 admin 权限，annotation 是公开可读的，排查不用等人贴日志。
+      - name: Unit tests (API 守卫)
+        # 只跑三个纯 JUnit 类：Robolectric 4.14.1 自带的 ASM 读不了 JDK 25 的 class 文件
+        # （major version 69），整包跑到 Robolectric 用例会集体报
+        # "Unsupported class file major version 69"。完整测试套件交给 build.yml（它用 JDK 17）。
         run: |
           set -o pipefail
           ./gradlew :app:testDebugUnitTest \
-            --tests "com.kingzcheung.xime.platform.*" \
-            --tests "com.kingzcheung.xime.clipboard.*" \
+            --tests "com.kingzcheung.xime.platform.PlatformApiGuardTest" \
+            --tests "com.kingzcheung.xime.platform.AndroidPlatformTest" \
+            --tests "com.kingzcheung.xime.clipboard.ClipboardReadOnOpenTest" \
             --console=plain --no-daemon 2>&1 | tee /tmp/unit-tests.log
-          ./gradlew :plugin-core:testDebugUnitTest --console=plain --no-daemon 2>&1 | tee -a /tmp/unit-tests.log
 
       - name: Unit test failures → annotations
         if: failure()
@@ -148,8 +149,11 @@ jobs:
                       shown += 1
                       name = case.get("classname", "?").split(".")[-1] + "." + case.get("name", "?")
                       message = (node.get("message") or node.text or "failed").strip()
-                      first = message.splitlines()[0] if message else "failed"
-                      emit(f"{name}: {first}")
+                      lines = [line.strip() for line in message.splitlines() if line.strip()]
+                      first = lines[0] if lines else "failed"
+                      # 顺手带上最前面两帧，方便定位是哪个库在读 class 文件。
+                      frames = [line for line in lines[1:] if line.startswith("at ")][:2]
+                      emit(f"{name}: {first} | " + " | ".join(frames))
 
           if shown == 0:
               # 测试没跑起来（编译错误、Gradle 配置问题等）：把日志尾部报出来。

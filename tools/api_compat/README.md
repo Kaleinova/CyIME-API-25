@@ -80,7 +80,7 @@ https://api.github.com/repos/<owner>/<repo>/check-runs/<check_run_id>/annotation
 ```
 
 annotation 里带着「API 级别 + 类.成员 + 调用方类」，够直接定位，不用下载 artifact；
-artifact `api-compat-report` 只是留全量清单（113 条 + 数量）。
+artifact `api-compat-report` 只是留全量清单（115 条 + 数量）。
 
 ## 两个必须自带的本地文件（CI 上同样需要）
 

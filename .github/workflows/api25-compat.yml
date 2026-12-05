@@ -197,16 +197,20 @@ jobs:
 
       - name: API compatibility failure summary
         if: failure()
-        # scan.py 自己起不来（python 报错、APK 没打出来等）时才走到这里：把日志尾部也变成 annotation。
+        # 只在闸门没机会自己发 annotation 时兜底（python 报错、APK 没打出来、dexdump 缺失等）。
+        # scan.py 已经发过 annotation 的话这里就闭嘴，否则日志里那些 workflow command 会被再包一层，变成一堆噪音。
         run: |
           python3 - <<'PY'
           try:
               with open("/tmp/api-compat.log", encoding="utf-8", errors="replace") as handle:
-                  tail = [line.rstrip() for line in handle if line.strip()][-25:]
+                  lines = [line.rstrip() for line in handle if line.strip()]
           except OSError:
-              tail = ["没有 /tmp/api-compat.log（闸门根本没跑到）"]
-          for line in tail:
-              print("::error::" + line.replace("%", "%25").replace("\r", "")[:900])
+              lines = []
+          if any(line.startswith("::") for line in lines):
+              print("::notice::闸门已经把每条新增条目写成 annotation（见 Annotations），这里不重复输出")
+          else:
+              for line in (lines[-25:] or ["没有 /tmp/api-compat.log（闸门根本没跑到）"]):
+                  print("::error::" + line.replace("%", "%25").replace("\r", "")[:900])
           PY
 
       - name: Verify APK signature (v1 + v2)

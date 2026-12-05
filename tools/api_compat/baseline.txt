@@ -110,6 +110,8 @@ API33	android.view.inputmethod.InputConnection	requestCursorUpdates(II)Z
 API34	android.view.inputmethod.InputMethodManager	getCurrentInputMethodInfo()Landroid/view/inputmethod/InputMethodInfo;
 API33	android.view.inputmethod.TextSnapshot	<init>(Landroid/view/inputmethod/SurroundingText;III)V
 API30	android.widget.inline.InlineContentView	getSurfaceControl()Landroid/view/SurfaceControl;
+API30	android.widget.inline.InlineContentView	getVisibility()I
+API30	android.widget.inline.InlineContentView	setVisibility(I)V
 API30	android.widget.inline.InlinePresentationSpec$Builder	<init>(Landroid/util/Size;Landroid/util/Size;)V
 API30	android.widget.inline.InlinePresentationSpec$Builder	build()Landroid/widget/inline/InlinePresentationSpec;
 API30	android.widget.inline.InlinePresentationSpec$Builder	setStyle(Landroid/os/Bundle;)Landroid/widget/inline/InlinePresentationSpec$Builder;

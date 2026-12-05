@@ -120,12 +120,48 @@ jobs:
         run: chmod +x gradlew
 
       - name: Unit tests (含 API 守卫测试)
+        # tee 一份输出，失败时由下一步把它变成 check-run annotation ——
+        # job 日志的 REST 接口要 admin 权限，annotation 是公开可读的，排查不用等人贴日志。
         run: |
+          set -o pipefail
           ./gradlew :app:testDebugUnitTest \
             --tests "com.kingzcheung.xime.platform.*" \
             --tests "com.kingzcheung.xime.clipboard.*" \
-            --console=plain --no-daemon
-          ./gradlew :plugin-core:testDebugUnitTest --console=plain --no-daemon
+            --console=plain --no-daemon 2>&1 | tee /tmp/unit-tests.log
+          ./gradlew :plugin-core:testDebugUnitTest --console=plain --no-daemon 2>&1 | tee -a /tmp/unit-tests.log
+
+      - name: Unit test failures → annotations
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, re, xml.etree.ElementTree as ET
+
+          def emit(body):
+              body = body.replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+              print(f"::error::{body[:900]}")
+
+          shown = 0
+          for path in sorted(glob.glob("app/build/test-results/testDebugUnitTest/*.xml")
+                             + glob.glob("plugin-core/build/test-results/testDebugUnitTest/*.xml")):
+              for case in ET.parse(path).getroot().iter("testcase"):
+                  for node in list(case.findall("failure")) + list(case.findall("error")):
+                      shown += 1
+                      name = case.get("classname", "?").split(".")[-1] + "." + case.get("name", "?")
+                      message = (node.get("message") or node.text or "failed").strip()
+                      first = message.splitlines()[0] if message else "failed"
+                      emit(f"{name}: {first}")
+
+          if shown == 0:
+              # 测试没跑起来（编译错误、Gradle 配置问题等）：把日志尾部报出来。
+              try:
+                  with open("/tmp/unit-tests.log", encoding="utf-8", errors="replace") as handle:
+                      tail = [line.rstrip() for line in handle if line.strip()][-25:]
+              except OSError:
+                  tail = ["没有 /tmp/unit-tests.log"]
+              for line in tail:
+                  emit(line)
+          print(f"::notice::共 {shown} 个失败用例（0 表示测试没跑起来，看上面的日志尾部）")
+          PY
 
       - name: Build release APK (arm64-v8a)
         run: |

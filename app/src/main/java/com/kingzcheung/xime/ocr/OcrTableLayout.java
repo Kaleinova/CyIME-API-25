@@ -193,7 +193,7 @@ public final class OcrTableLayout {
             while (last - 1 > first && filled(grid.get(last - 1)) <= 1) last--;
             if (last - first < 2) { first = 0; last = grid.size(); }
         }
-        for (int r = 0; r < first; r++) out.append(String.join(" ", grid.get(r)).trim()).append('\n');
+        for (int r = 0; r < first; r++) out.append(spaced(grid.get(r)).trim()).append('\n');
         if (first > 0) out.append('\n');
         for (int r = first; r < last; r++) {
             List<String> row = grid.get(r);
@@ -222,7 +222,17 @@ public final class OcrTableLayout {
             }
         }
         if (last < grid.size()) out.append('\n');
-        for (int r = last; r < grid.size(); r++) out.append('\n').append(String.join(" ", grid.get(r)).trim());
+        for (int r = last; r < grid.size(); r++) out.append('\n').append(spaced(grid.get(r)).trim());
+        return out.toString();
+    }
+
+    /** 空格连起来。不用 String.join：它是 API 26 的，Android 7.1 上没有。 */
+    private static String spaced(List<String> row) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < row.size(); i++) {
+            if (i > 0) out.append(' ');
+            out.append(row.get(i));
+        }
         return out.toString();
     }
 

@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import com.kingzcheung.xime.platform.AndroidPlatform
 import com.kingzcheung.xime.settings.BackgroundConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -39,6 +40,8 @@ internal fun rememberKeyboardGif(background: BackgroundConfig?, dark: Boolean, r
     LaunchedEffect(context, src) {
         gif = withContext(Dispatchers.IO) {
             try {
+                // ImageDecoder / AnimatedImageDrawable 是 API 28 的；更老的系统留着静态背景路径。
+                if (!AndroidPlatform.imageDecoder) return@withContext null
                 val file = themeImageFile(context, src) ?: return@withContext null
                 val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(file)) as? AnimatedImageDrawable
                     ?: return@withContext null

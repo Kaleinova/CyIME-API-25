@@ -180,6 +180,7 @@ import androidx.core.view.updateLayoutParams
 import java.io.File
 import java.io.FileInputStream
 import com.kingzcheung.xime.platform.AndroidPlatform
+import com.kingzcheung.xime.clipboard.clipTimestamp
 
 object QuickSendFormEditTextHolder {
     var editText: android.widget.EditText? = null
@@ -5130,7 +5131,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             return
         }
         sessionController.refreshSchemaSwitches()
-        if (!isInputViewShown && currentInputConnection != null) requestShowSelf(0)
+        if (!isInputViewShown && currentInputConnection != null && AndroidPlatform.requestShowSelf) requestShowSelf(0)
         if (hasHardwareKeyboard) {
             schemaMenuRestoreCompact = uiState.value.isCompact
             showScreenKeyboardFromHardware(OverlayRoute.SchemaList)
@@ -5412,7 +5413,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                     val symbolEvent = KeyEvent(e.downTime, e.eventTime, e.action, symbolCode, e.repeatCount,
                         if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0,
                         e.deviceId, e.scanCode, e.flags, e.source)
-                    if (!isInputViewShown && currentInputConnection != null) requestShowSelf(0)
+                    if (!isInputViewShown && currentInputConnection != null && AndroidPlatform.requestShowSelf) requestShowSelf(0)
                     keyRouter.handleKeyPress(symbol, shift, hardwareEvent = symbolEvent)
                     hardwareTypingKeys += keyCode
                     return true
@@ -8600,7 +8601,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         val clip = runCatching {
             getSystemService(android.content.ClipboardManager::class.java)?.primaryClipDescription
         }.getOrNull()
-        if (clip != null && !clip.hasMimeType("image/*") && clip.timestamp > image.timestamp) return null
+        if (clip != null && !clip.hasMimeType("image/*") && clip.clipTimestamp() > image.timestamp) return null
         return image
     }
 

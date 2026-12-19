@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 import java.security.SecureRandom
-import java.util.Base64
+import com.kingzcheung.xime.util.Base64Compat
 
 /** Public UI state intentionally contains neither the proof nor the untrusted access token. */
 data class WindowsPairingConfirmation(
@@ -35,8 +35,7 @@ internal class WindowsNearbyPairing(
 
     fun connect(peer: WindowsPeer) {
         cancel()
-        val proof = Base64.getUrlEncoder().withoutPadding()
-            .encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
+        val proof = Base64Compat.encodeUrlSafe(ByteArray(32).also { SecureRandom().nextBytes(it) })
         val code = WindowsPairingProtocol.code(peer.fingerprint, proof)
         val current = Attempt(++nextId, now() + 120_000)
         attempt = current

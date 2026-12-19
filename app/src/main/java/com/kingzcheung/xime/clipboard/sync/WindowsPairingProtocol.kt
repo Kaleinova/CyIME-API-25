@@ -4,7 +4,7 @@ import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
 import java.net.InetAddress
 import java.net.URI
 import java.nio.ByteBuffer
-import java.util.Base64
+import com.kingzcheung.xime.util.Base64Compat
 import java.util.UUID
 import org.json.JSONObject
 import org.json.JSONArray
@@ -50,7 +50,7 @@ object WindowsPairingProtocol {
         val data = when {
             uri.startsWith("cyime://pair?v=2&c=") -> compactOffer(uri.substringAfter("&c="))
             uri.startsWith("cyime://pair?v=2&data=") -> {
-                val bytes = Base64.getUrlDecoder().decode(uri.substringAfter("&data="))
+                val bytes = Base64Compat.decodeUrlSafe(uri.substringAfter("&data="))
                 require(bytes.size <= 4096)
                 JSONObject(bytes.toString(Charsets.UTF_8))
             }
@@ -70,7 +70,7 @@ object WindowsPairingProtocol {
     // Network byte order; the name comes from the authenticated pairing response.
     private fun compactOffer(encoded: String): JSONObject {
         require(encoded.matches(Regex("[A-Za-z0-9_-]+")))
-        val bytes = Base64.getUrlDecoder().decode(encoded)
+        val bytes = Base64Compat.decodeUrlSafe(encoded)
         require(bytes.size in 112..154)
         val buffer = ByteBuffer.wrap(bytes)
         require(buffer.get().toInt() == 2)
@@ -87,7 +87,7 @@ object WindowsPairingProtocol {
         return JSONObject().put("v", 2).put("endpoints", origins).put("name", "CyIME 电脑")
             .put("server_id", uuid())
             .put("certificate_sha256", take(32).joinToString("") { "%02x".format(it.toInt() and 255) })
-            .put("pairing_id", uuid()).put("secret", Base64.getUrlEncoder().withoutPadding().encodeToString(take(32)))
+            .put("pairing_id", uuid()).put("secret", Base64Compat.encodeUrlSafe(take(32)))
             .put("expires_at", buffer.long)
     }
     /** The order number of a clipboard item; 0 from an older CyIME that has none. */

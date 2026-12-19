@@ -68,7 +68,8 @@ class XimeApplication : Application(), ImageLoaderFactory {
         }
         // Model services run in separate processes. They must not copy/deploy the
         // same Rime directory or load the keyboard/plugin runtime a second time.
-        val processName = getProcessName()
+        // getProcessName() 是 API 28；低版本读 /proc/self/cmdline，见 util/ProcessNames.kt。
+        val processName = com.kingzcheung.xime.util.currentProcessName(packageName)
         if (processName != packageName) {
             if (com.kingzcheung.xime.platform.DirectBoot.isUserUnlocked(this)) {
                 FileLogger.init(this)

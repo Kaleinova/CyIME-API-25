@@ -80,7 +80,10 @@ https://api.github.com/repos/<owner>/<repo>/check-runs/<check_run_id>/annotation
 ```
 
 annotation 里带着「API 级别 + 类.成员 + 调用方类」，够直接定位，不用下载 artifact；
-artifact `api-compat-report` 只是留全量清单（115 条 + 数量）。
+artifact `api-compat-report` 只是留全量清单（当前 186 条 + 数量）。
+GitHub 每个步骤只保留前 10 条 `::error`，所以 `scan.py` 把全部新增条目按长度分块、最多发 9 条
+error（标题带「i/n」），同时写一份到 job summary（run 页面底部）；1.16.13 那批 77 条新增就是
+这么完整看到的。
 
 ## 两个必须自带的本地文件（CI 上同样需要）
 
@@ -109,6 +112,28 @@ app/third_party/cytranslate/arm64-v8a/libcytranslate.so
 `1e8fff9b9494ddec23b0cbc526bcfd8171a6fd48.stroke.dict.yaml`。CI 一般能下，
 工作流已经把它缓存到 `.gradle/stroke-data`；如果哪天网络又断，可以预先提交到仓库
 并用 `-Pcyime.strokeDictDir` 指过去。
+
+## 1.16.13 同步新增的基线条目
+
+1.16.13 的代码里又出现了一批 API 26–28 的调用，已按同样的规则处理并登记进基线：
+
+| 条目 | 调用处 | 守卫 |
+| --- | --- | --- |
+| `java.util.Base64` (26) | 网盘中转、设备配对、讯飞翻译接口 | 换成 `util/Base64Compat.kt` |
+| `NotificationChannel` / `getNotificationChannel` / `createNotificationChannel` (26) | 录音转文字、悬浮字幕 | `AndroidPlatform.notificationChannels` |
+| `ImageDecoder` / `AnimatedImageDrawable` (28) | GIF 背景、OCR 相册 | `AndroidPlatform.imageDecoder`，旧系统退回静态背景 / `BitmapFactory` |
+| `ApplicationInfo.category` (26) | 游戏直通 | `AndroidPlatform.applicationCategory` |
+| `PackageInfo.signingInfo` / `GET_SIGNING_CERTIFICATES` (28) | 安装包自检 | `AndroidPlatform.packageSigningInfo`，旧系统退回 `GET_SIGNATURES` |
+| `Handler.createAsync` (28) | 九键结果回主线程 | `AndroidPlatform.handlerCreateAsync` |
+| `Process.waitFor(timeout, unit)` (26) | 反馈日志读 logcat | `AndroidPlatform.processTimeoutWait`，旧系统一直等到结束 |
+| `InputMethodService.requestShowSelf` / `switchToNextInputMethod` / `shouldOfferSwitchingToNextInputMethod` (28) | 输入法服务 | `AndroidPlatform.requestShowSelf` / `runCatching` |
+| `WindowInsets.getDisplayCutout` / `DisplayCutout.getSafeInsetBottom` (28) | 键盘底部 inset | `AndroidPlatform.displayCutout` |
+| `java.lang.String.join` (26) | OCR 表格 | 手写拼接，不用这个 API |
+
+另外，1.16.13 新出现的 API 29+ 调用（反馈里的进程退出原因、音频回放抓取、整屏录屏确认框、
+Android 14 手写手势、`WindowMetrics`、`InlineContentView` 的布局属性等）都在既有的
+`AndroidPlatform` 能力位或 `@RequiresApi` + `runCatching` 守卫下；其中 `ScrollFeedbackProvider`
+三处是 AndroidX/Compose 库代码被 R8 内联到本项目类里的，库内按 SDK 版本守卫。
 
 ## 已知需要人工确认的历史条目
 

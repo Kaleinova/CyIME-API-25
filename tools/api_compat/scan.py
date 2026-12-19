@@ -244,19 +244,53 @@ def main() -> int:
             callers = ", ".join(sorted(found[(owner, member, required)][2]))
             print(f"  API{required}  {owner}.{member}    ← {callers}")
             details.append(f"API{required} {owner}.{member} ← {callers}")
-            if annotate:
-                emit_github("error", f"API{required} {owner}",
-                            f"{member}\n调用处：{callers}\n"
-                            f"要么加 AndroidPlatform 守卫，要么确认安全后 --write-baseline 更新基线")
         print("")
         print("要么在调用处加 AndroidPlatform 守卫/换低版本 API，要么确认安全后用 --write-baseline 更新基线。")
         if annotate:
-            emit_github("error", f"新增 {len(new_entries)} 条越级调用",
-                        "\n".join(details) + f"\n完整清单（{len(current)} 条）在 artifact api-compat-report，"
-                        f"但上面这些已经够定位了。")
+            # GitHub Actions 每一步只保留前 10 条 ::error。之前一条新增发一条 error，1.16.13
+            # 一次多出 77 条，第 11 条起（包括汇总）全被丢掉，只剩前 10 条可看。
+            # 现在把全部新增按消息长度分块，最多发 9 条 error，保证清单完整可见。
+            chunks: list[list[str]] = []
+            chunk: list[str] = []
+            limit = 3500
+            for detail in details:
+                if chunk and len("\n".join(chunk + [detail])) > limit:
+                    chunks.append(chunk)
+                    chunk = []
+                chunk.append(detail)
+            if chunk:
+                chunks.append(chunk)
+            if len(chunks) > 9:
+                rest = sum(len(part) for part in chunks[9:])
+                chunks = chunks[:9]
+                chunks[-1].append(f"……另有 {rest} 条，完整清单见 artifact api-compat-report")
+            for index, part in enumerate(chunks, 1):
+                emit_github("error", f"新增 {len(new_entries)} 条越级调用（{index}/{len(chunks)}）",
+                            "\n".join(part) + "\n要么加 AndroidPlatform 守卫，要么确认安全后 --write-baseline 更新基线。")
+        _write_step_summary(args, current, baseline, new_entries, found)
         return 1
+    _write_step_summary(args, current, baseline, new_entries, found)
     print("没有新增越级调用。")
     return 0
+
+
+def _write_step_summary(args, current, baseline, new_entries, found) -> None:
+    """写 GitHub Actions 的 job summary：annotation 有 10 条上限，完整清单以后从这里看。"""
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    try:
+        with io.open(path, "a", encoding="utf-8", newline="\n") as summary:
+            summary.write(f"## API 兼容性扫描（minSdk {args.max_sdk}）\n\n")
+            summary.write(f"越级调用 {len(current)} 条，基线 {len(baseline)} 条，新增 {len(new_entries)} 条。\n\n")
+            if new_entries:
+                summary.write("| API | 类 | 成员 | 调用处 |\n| --- | --- | --- | --- |\n")
+                for owner, member in new_entries:
+                    required = next(req for (o, m, req) in current if (o, m) == (owner, member))
+                    callers = ", ".join(sorted(found[(owner, member, required)][2]))
+                    summary.write(f"| {required} | `{owner}` | `{member}` | `{callers}` |\n")
+    except OSError:
+        pass
 
 
 if __name__ == "__main__":

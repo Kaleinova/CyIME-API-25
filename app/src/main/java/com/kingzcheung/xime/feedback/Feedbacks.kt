@@ -193,7 +193,13 @@ object Feedbacks {
                 }
             }
         }.apply { isDaemon = true; start() }
-        if (!p.waitFor(5, TimeUnit.SECONDS)) p.destroy()
+        val finished = if (AndroidPlatform.processTimeoutWait) {
+            p.waitFor(5, TimeUnit.SECONDS)
+        } else {
+            p.waitFor()
+            true
+        }
+        if (!finished) p.destroy()
         reader.join(1000)
         if (out.length > LOGCAT_CHARS) out.substring(out.length - LOGCAT_CHARS).substringAfter('\n') else out.toString()
     }.getOrDefault("")

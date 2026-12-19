@@ -279,6 +279,12 @@ object AndroidPlatform {
     /** 悬浮窗用 `TYPE_APPLICATION_OVERLAY`（API 26）；更老的系统只能退回 `TYPE_PHONE`。 */
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
     val applicationOverlayWindow: Boolean = sdk >= Build.VERSION_CODES.O
+    /** `Handler.createAsync()`（API 28）；更老的系统用普通 `Handler`（会被同步屏障挡住）。 */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
+    val handlerCreateAsync: Boolean = sdk >= Build.VERSION_CODES.P
+    /** `Process.waitFor(timeout, unit)`（API 26）；更老的系统只能一直等到进程结束。 */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    val processTimeoutWait: Boolean = sdk >= Build.VERSION_CODES.O
 
     // —— 调试测量 ——
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.Q)

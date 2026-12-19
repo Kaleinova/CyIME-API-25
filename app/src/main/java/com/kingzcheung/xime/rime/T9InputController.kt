@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.rime
 
+import com.kingzcheung.xime.platform.AndroidPlatform
 import com.kingzcheung.xime.util.FileLogger
 import com.kingzcheung.xime.util.InputLatencyTrace
 import com.kingzcheung.xime.service.KeyLatencyProbe
@@ -141,7 +142,8 @@ class T9InputController(
      * （handoff 中位 0.4 → 4.0）。26 键的结果走协程 Dispatchers.Main，本来就是异步消息，所以不受影响。
      * 只给这一条用，别的 post 顺序照旧。
      */
-    private val resultHandler = Handler.createAsync(Looper.getMainLooper())
+    private val resultHandler = if (AndroidPlatform.handlerCreateAsync)
+        Handler.createAsync(Looper.getMainLooper()) else Handler(Looper.getMainLooper())
 
     /**
      * UI 刷新代际号：每次发起刷新自增。异步 post 到达 Main 时若代际已过期则丢弃，

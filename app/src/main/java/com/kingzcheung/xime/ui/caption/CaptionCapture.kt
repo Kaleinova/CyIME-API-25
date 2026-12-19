@@ -245,7 +245,8 @@ class CaptionCaptureService : Service(), LifecycleOwner, SavedStateRegistryOwner
 
     private fun notification(): Notification {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (manager.getNotificationChannel(CHANNEL) == null)
+        // 通知渠道是 API 26 的；更老的系统直接发通知，不建渠道。
+        if (AndroidPlatform.notificationChannels && manager.getNotificationChannel(CHANNEL) == null)
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "悬浮字幕", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "悬浮字幕在听手机里的声音时显示，点「停止」关掉"
                 setShowBadge(false)
@@ -272,7 +273,14 @@ class CaptionCaptureService : Service(), LifecycleOwner, SavedStateRegistryOwner
         main.post {
             if (overlay != null || !canFloat()) return@post
             val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-            val layout = CaptionBarWindow.params(this, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, floating = true)
+            // TYPE_APPLICATION_OVERLAY 是 API 26 的窗口类型；更老的系统用 TYPE_PHONE（同样要悬浮窗权限）。
+            val windowType = if (AndroidPlatform.applicationOverlayWindow) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            }
+            val layout = CaptionBarWindow.params(this, windowType, floating = true)
             lateinit var view: ComposeView
             view = ComposeView(this).apply {
                 setViewTreeLifecycleOwner(this@CaptionCaptureService)

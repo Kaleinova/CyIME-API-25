@@ -457,7 +457,7 @@ class FeedbackManager(private val context: Context) {
         // 普通转子马达（如 Tab S8）：系统 KEYBOARD_TAP 只给 20 ms，马达还没转起来就停了，几乎感觉不到；
         // 改用与三星系统界面相同量级的短震（按键 45 ms、光标/抬起 30 ms、长按 70 ms）。
         // 其他厂商能调振幅的马达（自定义了振幅，或系统触感关着时的「启用」）只给十几毫秒，避免线性马达嗡嗡响。
-        if (duration == 0L && (AndroidPlatform.hapticQuery || bypassPrimitives) && vibrator.hasVibrator()) {
+        if (duration == 0L && AndroidPlatform.vibrationEffects && (AndroidPlatform.hapticQuery || bypassPrimitives) && vibrator.hasVibrator()) {
             val amp = if (hasAmplitudeControl && amplitude != 0) amplitude else VibrationEffect.DEFAULT_AMPLITUDE
             vibrateTouch(VibrationEffect.createOneShot(fallbackPulseMs(samsungTuned, hasAmplitudeControl, longPress, light), amp))
             return

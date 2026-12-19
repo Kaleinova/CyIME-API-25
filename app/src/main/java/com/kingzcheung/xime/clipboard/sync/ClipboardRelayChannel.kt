@@ -8,6 +8,7 @@ import android.util.Log
 import com.kingzcheung.xime.clipboard.ClipboardManager
 import com.kingzcheung.xime.plugin.SecureValueCipher
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
+import com.kingzcheung.xime.util.Base64Compat
 import com.kingzcheung.xime.webdav.WebDav
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +22,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.security.SecureRandom
-import java.util.Base64
 import java.util.UUID
 
 /**
@@ -85,7 +85,7 @@ object ClipboardRelayChannel {
     }
 
     private fun openKey(): ByteArray? = prefs.getString(KEY_KEY, null)?.let(SecureValueCipher::decrypt)
-        ?.let { runCatching { Base64.getDecoder().decode(it) }.getOrNull() }?.takeIf { it.size == RelayEnvelope.KEY_SIZE }
+        ?.let { runCatching { Base64Compat.decode(it) }.getOrNull() }?.takeIf { it.size == RelayEnvelope.KEY_SIZE }
 
     private fun createSync(): RelaySync? {
         val key = openKey() ?: return null
@@ -126,7 +126,7 @@ object ClipboardRelayChannel {
         lock.withLock {
             val sameGroup = prefs.getString(KEY_GROUP, "") == group
             val editor = prefs.edit().putString(KEY_GROUP, group)
-                .putString(KEY_KEY, SecureValueCipher.encrypt(Base64.getEncoder().encodeToString(key)))
+                .putString(KEY_KEY, SecureValueCipher.encrypt(Base64Compat.encode(key)))
                 .putBoolean(KEY_ENABLED, true)
             // 换了组：之前见过的序号不算数，从头看。
             if (!sameGroup) editor.putLong(KEY_SEEN, 0)

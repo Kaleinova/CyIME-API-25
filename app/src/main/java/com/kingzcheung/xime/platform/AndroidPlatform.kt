@@ -270,6 +270,15 @@ object AndroidPlatform {
     /** `InputMethodService.requestShowSelf()`（API 28）；更老的系统只能等框架自己弹出。 */
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
     val requestShowSelf: Boolean = sdk >= Build.VERSION_CODES.P
+    /** `ApplicationInfo.category`（API 26）；更老的系统只有旧的 `FLAG_IS_GAME`。 */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    val applicationCategory: Boolean = sdk >= Build.VERSION_CODES.O
+    /** `ImageDecoder`（API 28）；更老的系统用 `BitmapFactory`。 */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
+    val imageDecoder: Boolean = sdk >= Build.VERSION_CODES.P
+    /** 悬浮窗用 `TYPE_APPLICATION_OVERLAY`（API 26）；更老的系统只能退回 `TYPE_PHONE`。 */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+    val applicationOverlayWindow: Boolean = sdk >= Build.VERSION_CODES.O
 
     // —— 调试测量 ——
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.Q)

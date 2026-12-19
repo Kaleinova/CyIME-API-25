@@ -372,7 +372,8 @@ class TranscribeEngineService : Service() {
 
     private fun buildNotification(task: TranscribeTask?): Notification {
         val manager = getSystemService(NotificationManager::class.java)
-        if (manager?.getNotificationChannel(CHANNEL) == null) { // minSdk 28 已有通知渠道
+        // 通知渠道是 API 26 的；更老的系统直接发通知，不建渠道。
+        if (AndroidPlatform.notificationChannels && manager?.getNotificationChannel(CHANNEL) == null) {
             manager?.createNotificationChannel(
                 NotificationChannel(CHANNEL, "录音转文字", NotificationManager.IMPORTANCE_LOW).apply {
                     description = "录音和转写进行中时显示，完成后自动消失"

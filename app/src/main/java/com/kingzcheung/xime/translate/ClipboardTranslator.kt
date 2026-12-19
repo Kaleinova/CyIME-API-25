@@ -7,6 +7,7 @@ import com.kingzcheung.xime.plugin.core.config.PluginConfigStore
 import com.kingzcheung.xime.plugin.core.lua.OfflineTranslateHostApi
 import com.kingzcheung.xime.plugin.core.lua.OfflineTranslateListener
 import com.kingzcheung.xime.plugin.core.lua.OfflineTranslateStatus
+import com.kingzcheung.xime.util.Base64Compat
 import com.kingzcheung.xime.util.FileLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +25,6 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
-import java.util.Base64
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -818,9 +818,9 @@ object ClipboardTranslator {
         val mac = Mac.getInstance("HmacSHA256").apply {
             init(SecretKeySpec(provider.apiSecret.toByteArray(Charsets.UTF_8), "HmacSHA256"))
         }
-        val signature = Base64.getEncoder().encodeToString(mac.doFinal(signatureOrigin.toByteArray(Charsets.UTF_8)))
+        val signature = Base64Compat.encode(mac.doFinal(signatureOrigin.toByteArray(Charsets.UTF_8)))
         val authOrigin = """api_key="${provider.apiKey}", algorithm="hmac-sha256", headers="host date request-line", signature="$signature""""
-        val authorization = Base64.getEncoder().encodeToString(authOrigin.toByteArray(Charsets.UTF_8))
+        val authorization = Base64Compat.encode(authOrigin.toByteArray(Charsets.UTF_8))
         val encodedDate = URLEncoder.encode(date, "UTF-8").replace("+", "%20")
         val encodedAuth = URLEncoder.encode(authorization, "UTF-8").replace("+", "%20")
         val url = "https://$domain/v1/its?host=$domain&date=$encodedDate&authorization=$encodedAuth"
@@ -843,7 +843,7 @@ object ClipboardTranslator {
                     JSONObject()
                         .put("encoding", "utf8")
                         .put("status", 3)
-                        .put("text", Base64.getEncoder().encodeToString(text.toByteArray(Charsets.UTF_8))),
+                        .put("text", Base64Compat.encode(text.toByteArray(Charsets.UTF_8))),
                 ),
             )
         }
@@ -867,7 +867,7 @@ object ClipboardTranslator {
             if (code != 0) return OnlineCallOutcome.ApiError("讯飞机器翻译错误 $code")
             val encoded = data.optJSONObject("payload")?.optJSONObject("result")?.optString("text", "").orEmpty()
             if (encoded.isEmpty()) return OnlineCallOutcome.ApiError("讯飞机器翻译未返回译文")
-            val decoded = String(Base64.getDecoder().decode(encoded), Charsets.UTF_8)
+            val decoded = String(Base64Compat.decode(encoded), Charsets.UTF_8)
             val dst = JSONObject(decoded).optJSONObject("trans_result")?.optString("dst", "").orEmpty().trim()
             if (dst.isEmpty()) OnlineCallOutcome.ApiError("讯飞机器翻译未返回译文")
             else OnlineCallOutcome.Success(dst)

@@ -1,11 +1,11 @@
 package com.kingzcheung.xime.clipboard.sync
 
 import com.kingzcheung.xime.plugin.core.api.ClipboardProfile
+import com.kingzcheung.xime.util.Base64Compat
 import org.json.JSONException
 import org.json.JSONObject
 import org.w3c.dom.Element
 import java.security.SecureRandom
-import java.util.Base64
 import java.util.UUID
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
@@ -93,7 +93,7 @@ object RelayEnvelope {
 /** 同步码：cyime://relay?v=1&g=<组>&k=<密钥 base64url>&u=<WebDAV 地址>。它就是钥匙。 */
 class RelayCode(val groupId: String, val key: ByteArray, val url: String) {
     override fun toString(): String =
-        "cyime://relay?v=1&g=$groupId&k=${Base64.getUrlEncoder().withoutPadding().encodeToString(key)}&u=${escape(url)}"
+        "cyime://relay?v=1&g=$groupId&k=${Base64Compat.encodeUrlSafe(key)}&u=${escape(url)}"
 
     companion object {
         /** 和 .NET Uri.EscapeDataString 一样：只留 RFC 3986 的不保留字符，空格写成 %20（不是 +）。 */
@@ -129,7 +129,7 @@ class RelayCode(val groupId: String, val key: ByteArray, val url: String) {
             if (query["v"] != "1") throw IllegalArgumentException("同步码版本不支持，请把两边都更新到最新版。")
             val group = runCatching { UUID.fromString(query["g"]).toString() }.getOrNull()
                 ?.takeIf { it.equals(query["g"], ignoreCase = true) } ?: throw IllegalArgumentException("同步码不完整。")
-            val key = runCatching { Base64.getUrlDecoder().decode(query["k"].orEmpty().trimEnd('=')) }.getOrNull()
+            val key = runCatching { Base64Compat.decodeUrlSafe(query["k"].orEmpty().trimEnd('=')) }.getOrNull()
             if (key == null || key.size != RelayEnvelope.KEY_SIZE) throw IllegalArgumentException("同步码不完整。")
             return RelayCode(group, key, query["u"].orEmpty())
         }

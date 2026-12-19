@@ -1,6 +1,7 @@
 package com.kingzcheung.xime.service
 
 import android.content.pm.ApplicationInfo
+import com.kingzcheung.xime.platform.AndroidPlatform
 
 /**
  * 「游戏直通」：开关开着、接着实体键盘、当前应用自报是游戏时，CyIME 不显示工具条，也不接实体按键，
@@ -13,7 +14,12 @@ internal object HardwareGamePassthrough {
     fun isGame(category: Int, flags: Int): Boolean =
         category == ApplicationInfo.CATEGORY_GAME || flags and ApplicationInfo.FLAG_IS_GAME != 0
 
-    fun isGame(info: ApplicationInfo?): Boolean = info != null && isGame(info.category, info.flags)
+    fun isGame(info: ApplicationInfo?): Boolean {
+        if (info == null) return false
+        // ApplicationInfo.category 是 API 26 的字段；更老的系统读它会抛 NoSuchFieldError。
+        val category = if (AndroidPlatform.applicationCategory) info.category else 0
+        return isGame(category, info.flags)
+    }
 
     fun active(enabled: Boolean, hardwareKeyboard: Boolean, game: Boolean, listed: Boolean = false): Boolean =
         hardwareKeyboard && (listed || enabled && game)

@@ -3,6 +3,7 @@ package com.kingzcheung.xime.security
 import android.content.Context
 import android.content.pm.PackageManager
 import com.kingzcheung.xime.BuildConfig
+import com.kingzcheung.xime.platform.AndroidPlatform
 import java.security.MessageDigest
 
 /**
@@ -65,8 +66,17 @@ object InstallIntegrity {
     }
 
     private fun readSigners(context: Context): Pair<List<String>, List<String>>? = runCatching {
-        val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-        val signing = info.signingInfo ?: return null
+        // signingInfo 是 API 28 的字段；更老的系统只有已废弃的 signatures（没有签名轮换历史）。
+        val modern = AndroidPlatform.packageSigningInfo
+        @Suppress("DEPRECATION")
+        val flag = if (modern) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        val info = context.packageManager.getPackageInfo(context.packageName, flag)
+        if (!modern) {
+            @Suppress("DEPRECATION")
+            val current = info.signatures.orEmpty().map { sha256(it.toByteArray()) }
+            return@runCatching current to emptyList()
+        }
+        val signing = info.signingInfo ?: return@runCatching null
         val current = signing.apkContentsSigners.orEmpty().map { sha256(it.toByteArray()) }
         val history = if (signing.hasMultipleSigners()) emptyList()
         else signing.signingCertificateHistory.orEmpty().map { sha256(it.toByteArray()) }

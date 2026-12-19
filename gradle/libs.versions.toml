@@ -1,6 +1,6 @@
 [versions]
 androidCompileSdk = "36"
-androidMinSdk = "28"
+androidMinSdk = "25"
 androidTargetSdk = "35"
 agp = "9.1.0"
 kotlin = "2.4.20"

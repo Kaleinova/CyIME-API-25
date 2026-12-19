@@ -52,7 +52,12 @@ class AndroidRuntimeSignalSource(context: Context) : RuntimeSignalSource {
         val thermal = if (AndroidPlatform.thermalStatus) read("thermal") { power?.let(ThermalApi::read) }
             else null
         val powerSave = read("powerSave") { power?.isPowerSaveMode }
-        val animations = read("animations") { ValueAnimator.areAnimatorsEnabled() }
+        val animations = read("animations") {
+            if (AndroidPlatform.animatorsEnabled) ValueAnimator.areAnimatorsEnabled()
+            // API 26 之前没有 areAnimatorsEnabled()：读系统的动画时长缩放，0 表示关掉了动画。
+            else android.provider.Settings.Global.getFloat(
+                context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+        }
         return RuntimeSignals(
             sampledAtMs = SystemClock.elapsedRealtime(),
             powerSave = powerSave,

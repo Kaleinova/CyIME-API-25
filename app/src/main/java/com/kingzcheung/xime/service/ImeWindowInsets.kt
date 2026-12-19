@@ -198,6 +198,10 @@ internal fun classifyBottomNav(r: BottomNavReading): BottomNavDecision {
     }
 }
 
+/** 屏幕底部挖孔安全区（px）。displayCutout 是 API 28 的成员，低版本直接返回 0（API 25 上调用会 NoSuchMethodError）。 */
+private fun WindowInsets.cutoutBottomPx(): Int =
+    if (AndroidPlatform.displayCutout) displayCutout?.safeInsetBottom ?: 0 else 0
+
 private fun WindowInsets.navBottomPx(): Int = if (AndroidPlatform.windowInsetTypes)
     getInsets(WindowInsets.Type.navigationBars()).bottom else @Suppress("DEPRECATION") systemWindowInsetBottom
 
@@ -227,7 +231,7 @@ internal fun readBottomNav(insets: WindowInsets, context: Context, window: Windo
         navPx = insets.navBottomPx(),
         tappablePx = insets.tappableBottomPx(),
         mandatoryPx = insets.mandatoryBottomPx(),
-        cutoutPx = insets.displayCutout?.safeInsetBottom ?: 0,
+        cutoutPx = insets.cutoutBottomPx(),
         captionPx = insets.captionBottomPx(),
         imeButtonsPx = window?.let(::imeNavButtonHeightPx) ?: 0,
         navigationMode = readSetting { android.provider.Settings.Secure.getInt(resolver, "navigation_mode") },
@@ -484,7 +488,7 @@ internal fun clipboardPreExpandedTopPx(
 internal fun fixedKeyboardMinimumInsetPx(insets: WindowInsets, window: Window, normalPx: Int,
     position: SettingsPreferences.KeyboardBottomPosition = SettingsPreferences.KeyboardBottomPosition.AUTO,
     reading: BottomNavReading = readBottomNav(insets, window.context, window)): Int {
-    if (!AndroidPlatform.gestureInsets) return maxOf(normalPx, insets.displayCutout?.safeInsetBottom ?: 0)
+    if (!AndroidPlatform.gestureInsets) return maxOf(normalPx, insets.cutoutBottomPx())
     val r = reading
     val safe = computeFixedSafeBottomPx(r)
     Log.d(INSETS_TAG, "bottom-geom: safe=$safe nav=${r.navPx} tap=${r.tappablePx} cap=${r.captionPx} " +
@@ -573,7 +577,7 @@ internal fun bottomGestureZoneTopInWindowPx(view: android.view.View): Int? {
  */
 internal fun floatingMinimumInsetPx(window: Window, insets: WindowInsets, normalPx: Int,
     reading: BottomNavReading = readBottomNav(insets, window.context, window)): Int {
-    if (!AndroidPlatform.gestureInsets) return maxOf(normalPx, insets.displayCutout?.safeInsetBottom ?: 0)
+    if (!AndroidPlatform.gestureInsets) return maxOf(normalPx, insets.cutoutBottomPx())
     val r = reading
     val safeButtons = computeFixedSafeBottomPx(r)
     val gestureZone = if (r.mandatoryPx > 0) r.mandatoryPx

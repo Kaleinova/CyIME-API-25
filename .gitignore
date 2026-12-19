@@ -108,3 +108,5 @@ hs_err_pid*.log
 
 # 真机录按键延迟的驱动、按键流和本机路径，只在本机（scripts/p0_gate.py 默认从这里找）
 /tools/latency/
+# API 兼容性扫描的默认输出（tools/api_compat/scan.py）
+api-compat-report.txt

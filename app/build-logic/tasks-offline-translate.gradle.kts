@@ -11,9 +11,16 @@ import java.security.MessageDigest
 // <dir>/libcytranslate-<hash8>-<abi>.so, with <dir> from -Pcyime.translateLibDir, CYIME_TRANSLATE_LIB_DIR or
 // .codex-artifacts/offline-translate/libs. Otherwise it is downloaded from Release `models` / ModelScope.
 // Empty map = no library yet: the APK builds without it (offline translation unsupported everywhere).
+//
+// 2026-11-29：以前从这里下载的 libcytranslate-fbc91728-arm64-v8a.so / 78f1b569…-x86_64.so 在 Release `models`
+// 和魔搭上都已 404（两边都没有任何 libcytranslate 产物），所以现在只能由本机提供：
+//   .codex-artifacts/offline-translate/libs/arm64-v8a/libcytranslate.so（已 gitignore，clean 后仍在），
+//   内容取自官方 CyIME 1.15.108 APK 的 lib/arm64-v8a/libcytranslate.so（打包时已 strip，下面是它的 SHA-256）。
+// x86_64 没有任何已发布的副本，暂时留空：x86_64 包照常出，只是那里离线翻译报告为不支持
+// （与 armeabi-v7a/x86 一样）。要恢复 64 位桌面支持，用 tools/offline_translate/build-android.sh
+// 重新构建后把哈希和产物补回来。
 val offlineTranslateLibraryHashes = mapOf<String, String>(
-    "arm64-v8a" to "fbc9172835c1d860f146685d1e77b79e11cc2e4f2aa6c027a9e8023c88a23f55",
-    "x86_64" to "78f1b569ce0d59628a4482059dc4b8cb1714ae86bbb50ecf9833110ec3286ae4",
+    "arm64-v8a" to "a95f931495a5e87e5af29b04b7fbee09ce7fce2231c5c1e86c2363b3a99eb252",
 )
 val offlineTranslateLibraryRoot = layout.buildDirectory.dir("generated/translate-jniLibs")
 fun offlineTranslateSha256(file: File): String {
@@ -49,6 +56,9 @@ val prepareOfflineTranslateLibraries by tasks.registering {
     val libraries = offlineTranslateLibraryHashes.mapValues { (abi, _) -> File(targetRoot, "$abi/libcytranslate.so") }
     val localDirs = listOfNotNull(providers.gradleProperty("cyime.translateLibDir").orNull,
         providers.environmentVariable("CYIME_TRANSLATE_LIB_DIR").orNull).map { File(it) } +
+        // 仓库里自带的一份（见 app/third_party/cytranslate/README.md）：上游 Release 的 models
+        // 已经没有这个产物，干净 clone 和 CI 都只能靠它。
+        layout.projectDirectory.dir("third_party/cytranslate").asFile +
         rootProject.file(".codex-artifacts/offline-translate/libs")
     outputs.dir(targetRoot)
     outputs.upToDateWhen {

@@ -1,0 +1,187 @@
+name: API 25 兼容性检查 + arm64 构建
+
+# 给个人 fork 用的「能装到 Android 7.1 手机上」的构建流水线：
+#   1. 跑单元测试（含 PlatformApiGuardTest / AndroidPlatformTest 这两个 API 守卫测试）；
+#   2. 只打 arm64-v8a 的 release 包（scripts/phone-release-abi.gradle）；
+#   3. 用 tools/api_compat/scan.py 扫一遍 dex，和 tools/api_compat/baseline.txt 比对，
+#      新增「高于 minSdk 的平台 API 调用」就失败 —— 这类调用在 Android 7.1 上就是
+#      NoSuchMethodError / NoSuchFieldError，键盘一打开就闪退。
+#
+# 需要的 secrets（都在 fork 仓库的 Settings → Secrets and variables → Actions）：
+#   SIGNING_KEY / KEY_STORE_PASSWORD / ALIAS / KEY_PASSWORD
+#   没配也能跑，只是产物是未签名的，只能用来做兼容性检查。
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api25-compat-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ANDROID_ABI: arm64-v8a
+  TRANSLATE_LIB_DIR: app/third_party/cytranslate
+
+jobs:
+  build-arm64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      # gradle/gradle-daemon-jvm.properties 里写的 toolchainVersion=25，
+      # 用 17 的话 Gradle daemon 起不来。
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+          cache: 'gradle'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install NDK / CMake / build-tools
+        run: |
+          sdkmanager "ndk;29.0.14206865" "cmake;3.22.1" "build-tools;35.0.0" "platforms;android-36"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> $GITHUB_ENV
+          echo "ANDROID_NDK=$ANDROID_HOME/ndk/29.0.14206865" >> $GITHUB_ENV
+
+      - name: Cache native deps
+        uses: actions/cache@v6
+        with:
+          path: |
+            app/src/main/jni/onnxruntime
+            app/src/main/jniLibs/**/libonnxruntime.so
+          key: native-${{ runner.os }}-${{ hashFiles('app/build-logic/tasks-native.gradle.kts') }}
+          restore-keys: |
+            native-${{ runner.os }}-
+
+      - name: Cache CMake build (librime / boost / opencc)
+        uses: actions/cache@v6
+        with:
+          path: |
+            app/.cxx
+            app/src/main/jni/boost
+            app/src/main/jni/boost-*.tar.xz
+            .gradle/stroke-data
+          key: cmake-${{ runner.os }}-${{ hashFiles('app/src/main/jni/CMakeLists.txt', 'app/build-logic/tasks-stroke.gradle.kts') }}
+          restore-keys: |
+            cmake-${{ runner.os }}-
+
+      - name: Download ONNX Runtime
+        run: ./gradlew downloadOnnx --console=plain --no-daemon
+
+      # 离线翻译引擎 libcytranslate.so 的官方 Release asset（models 里的
+      # libcytranslate-*-*.so）已经 404，必须自带一份，见 tools/api_compat/README.md。
+      - name: Check offline translation library
+        run: |
+          if [ ! -f "$TRANSLATE_LIB_DIR/$ANDROID_ABI/libcytranslate.so" ]; then
+            echo "::error file=$TRANSLATE_LIB_DIR/README.md::缺少 $TRANSLATE_LIB_DIR/$ANDROID_ABI/libcytranslate.so（distinct: 上游 release/models 已 404）。把它提交进仓库，或改用 -Pcyime.translateLibDir 指向别的目录。"
+            exit 1
+          fi
+          ls -l "$TRANSLATE_LIB_DIR/$ANDROID_ABI/libcytranslate.so"
+
+      - name: Setup signing keystore (optional)
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::notice::没有配 SIGNING_KEY，产物会是未签名的（只能做兼容性检查）"
+            exit 0
+          fi
+          printf 'keyBase64=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$SIGNING_KEY" "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > app/keystore.properties
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Unit tests (含 API 守卫测试)
+        run: |
+          ./gradlew :app:testDebugUnitTest \
+            --tests "com.kingzcheung.xime.platform.*" \
+            --tests "com.kingzcheung.xime.clipboard.*" \
+            --console=plain --no-daemon
+          ./gradlew :plugin-core:testDebugUnitTest --console=plain --no-daemon
+
+      - name: Build release APK (arm64-v8a)
+        run: |
+          ./gradlew :app:assembleRelease \
+            -I scripts/phone-release-abi.gradle \
+            -PcyimeReleaseAbi=$ANDROID_ABI \
+            -Pcyime.translateLibDir=$TRANSLATE_LIB_DIR \
+            --console=plain --no-daemon
+
+      - name: API compatibility gate (minSdk 25)
+        run: |
+          DEXDUMP=$(ls "$ANDROID_HOME"/build-tools/*/dexdump | tail -1)
+          API_XML="$ANDROID_HOME/platforms/android-36/data/api-versions.xml"
+          APK=$(ls app/build/outputs/apk/release/CyIME-*-$ANDROID_ABI.apk | head -1)
+          echo "扫描 $APK"
+          mkdir -p app/build/api-compat
+          python3 tools/api_compat/scan.py \
+            --apk "$APK" \
+            --mapping app/build/outputs/mapping/release/mapping.txt \
+            --api-xml "$API_XML" \
+            --dexdump "$DEXDUMP" \
+            --baseline tools/api_compat/baseline.txt \
+            --report app/build/api-compat/report.txt
+
+      - name: Verify APK signature (v1 + v2)
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+          APK=$(ls app/build/outputs/apk/release/CyIME-*-$ANDROID_ABI.apk | head -1)
+          if ! unzip -l "$APK" | grep -q 'META-INF/MANIFEST.MF'; then
+            echo "::warning::产物没有 v1(JAR) 签名，vivo/OPPO 等机型会报「安装包缺乏开发者证书」"
+            exit 0
+          fi
+          # minSdk 25 时 apksigner 会跳过 v1 检查，显式降到 23 才看得见 v1 结果。
+          "$APKSIGNER" verify --verbose --min-sdk-version 23 --print-certs "$APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: CyIME-arm64-v8a-api25
+          path: app/build/outputs/apk/release/CyIME-*-${{ env.ANDROID_ABI }}.apk
+          retention-days: 14
+
+      - name: Upload API compatibility report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: api-compat-report
+          path: app/build/api-compat/
+          retention-days: 30
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-test-results
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            plugin-core/build/test-results/testDebugUnitTest/
+          retention-days: 7

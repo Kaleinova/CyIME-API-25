@@ -59,6 +59,8 @@ fun QuickSendFormArea(
     insertText: String = "上屏",
     singleLineEditor: Boolean = false,
     emptyErrorText: String? = ClipboardDraftSaveResult.EMPTY_TEXT.errorMessage,
+    /** 保存失败时的提示（由表单外异步保存传回），显示在弹窗里，不依赖看不见的 EditText 错误图标。 */
+    saveErrorText: String? = null,
 ) {
     val glass = LocalKeyboardInputPreferences.current.frostedGlass.enabled
     // Drafts overlay other content, so they need their own opaque theme surface and matching text.
@@ -92,15 +94,22 @@ fun QuickSendFormArea(
     // The popup is a sub-window where Android offers no text menu; the editor reports when the
     // footer should show selection actions instead.
     var selectionActions by remember(editingItemId) { mutableStateOf(false) }
+    var blankError by remember(editingItemId) { mutableStateOf<String?>(null) }
     val selectableEditor = remember { arrayOfNulls<PopupSelectableEditText>(1) }
     val save: () -> Unit = {
         val editor = QuickSendFormEditTextHolder.editText
         val text = editor?.text?.toString().orEmpty()
         val code = if (showCode) QuickSendFormCodeEditTextHolder.editText?.text?.toString().orEmpty() else ""
         if (text.isBlank()) {
-            editor?.error = emptyErrorText?.let { com.kingzcheung.xime.ui.i18n.UiTexts.text(editor.context, it) }
+            blankError = editor?.context?.let { context ->
+                emptyErrorText?.let { com.kingzcheung.xime.ui.i18n.UiTexts.text(context, it) }
+            } ?: emptyErrorText
+            editor?.error = blankError
             editor?.requestFocus()
-        } else onClose(text, code)
+        } else {
+            blankError = null
+            onClose(text, code)
+        }
     }
     val insert: (() -> Unit)? = onInsert?.let { handler ->
         {
@@ -234,6 +243,13 @@ fun QuickSendFormArea(
                             modifier = Modifier.fillMaxWidth().height(44.dp),
                         )
                     }
+                }
+                // 空内容是本地的即时校验，优先于上一次异步保存失败留下的提示。
+                val shownError = blankError ?: saveErrorText
+                if (shownError != null) {
+                    Text(shownError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+                            .testTag("clipboard-editor-error"))
                 }
                 Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically) {

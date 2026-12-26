@@ -2,6 +2,7 @@ package com.kingzcheung.xime.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -9,6 +10,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import com.kingzcheung.xime.clipboard.ClipboardDraftSaveResult
+import com.kingzcheung.xime.clipboard.ClipboardFormSubmission
 import com.kingzcheung.xime.clipboard.ClipboardItem
 import com.kingzcheung.xime.clipboard.ClipboardManager
 import com.kingzcheung.xime.keyboard.textMainType
@@ -162,6 +166,8 @@ data class KeyboardUiState(
 class KeyboardViewModel(application: Application) : AndroidViewModel(application) {
 
     val clipboardManager = ClipboardManager.getInstance(application)
+    /** 当前界面上打开着的剪贴板表单标记；保存结果回来时据此判断要不要更新界面。 */
+    internal var activeClipboardForm: Any? = null
 
     private val shiftState = KeyboardShiftState()
     val shiftMode: StateFlow<ShiftMode> = shiftState.mode
@@ -912,6 +918,28 @@ class KeyboardViewModel(application: Application) : AndroidViewModel(application
 
     internal suspend fun savePinnedText(text: String, code: String, groupId: String?) =
         clipboardManager.savePinnedText(text, code, groupId)
+
+    /**
+     * 保存剪贴板表单草稿。放到 ViewModel 的稳定作用域里：键盘收起或表单从界面移除时，
+     * 已经点下的保存不会被取消，仍会写进数据库。结果回到主线程，界面自己判断是否还显示着同一张表单。
+     */
+    internal fun saveClipboardDraft(
+        text: String,
+        code: String,
+        editingItemId: Long?,
+        groupId: String?,
+        submission: ClipboardFormSubmission,
+        onResult: (ClipboardDraftSaveResult) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val result = submission.save(
+                text, code, editingItemId,
+                add = { body, trigger -> clipboardManager.savePinnedText(body, trigger, groupId) },
+                update = { id, body, trigger -> updateClipboardItem(id, body, trigger) },
+            ) ?: return@launch
+            onResult(result)
+        }
+    }
 
     fun updateClipboardItem(id: Long, text: String, code: String? = null): Boolean =
         clipboardManager.updateClipboardItem(id, text, code)

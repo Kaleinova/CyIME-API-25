@@ -1644,8 +1644,17 @@ fun KeyboardView(
                 }
                 val formTitle = if (state.quickSendEditingItemId != null) "编辑剪贴板"
                     else formGroup?.let { "新增到「${it.name}」" } ?: "新增固定"
-                val formScope = rememberCoroutineScope()
                 val submission = remember(state.quickSendEditingItemId) { ClipboardFormSubmission() }
+                // 每张打开着的表单一个标记：保存异步完成时，只有这张表单还在显示才更新界面，
+                // 避免键盘收起后又弹出、或换了另一条编辑时被旧结果关掉。
+                val formToken = remember(state.quickSendEditingItemId) { Any() }
+                DisposableEffect(formToken) {
+                    viewModel.activeClipboardForm = formToken
+                    onDispose {
+                        if (viewModel.activeClipboardForm === formToken) viewModel.activeClipboardForm = null
+                    }
+                }
+                var saveError by remember(state.quickSendEditingItemId) { mutableStateOf<String?>(null) }
                 QuickSendFormArea(
                     title = formTitle,
                     backgroundColor = Color.Transparent,
@@ -1656,19 +1665,27 @@ fun KeyboardView(
                     initialCode = state.quickSendEditingItemCode,
                     cardBgColor = keyBgColor,
                     editingItemId = state.quickSendEditingItemId,
+                    saveErrorText = saveError,
                     onClose = { text: String, code: String ->
-                        formScope.launch {
-                            val result = submission.save(text, code, state.quickSendEditingItemId,
-                                add = { body, trigger -> viewModel.savePinnedText(body, trigger, formGroup?.id) },
-                                update = viewModel::updateClipboardItem,
-                            ) ?: return@launch
+                        saveError = null
+                        viewModel.saveClipboardDraft(
+                            text = text,
+                            code = code,
+                            editingItemId = state.quickSendEditingItemId,
+                            groupId = formGroup?.id,
+                            submission = submission,
+                        ) { result ->
+                            if (viewModel.activeClipboardForm !== formToken) return@saveClipboardDraft
                             if (result == ClipboardDraftSaveResult.ACCEPTED) {
                                 clipboardGroups.takeAddTarget()
                                 formGroup?.let { clipboardGroups.setReturnTab("group:${it.id}") }
                                 callbacks.onHideQuickSendForm?.invoke()
-                            } else QuickSendFormEditTextHolder.editText?.apply {
-                                error = result.errorMessage
-                                requestFocus()
+                            } else {
+                                saveError = result.errorMessage
+                                QuickSendFormEditTextHolder.editText?.apply {
+                                    error = result.errorMessage
+                                    requestFocus()
+                                }
                             }
                         }
                     },

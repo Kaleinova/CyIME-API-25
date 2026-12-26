@@ -294,6 +294,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     }.also { com.kingzcheung.xime.stats.TouchStats.dropped(reason) }
     
     internal lateinit var clipboardManager: ClipboardManager
+    /** 本服务实例的剪贴板状态收集器是否已启动；服务销毁重建后 serviceScope 换了，需要重新启动。 */
+    private var clipboardStateCollectorsStarted = false
 
     internal var clipboardSyncBridge: ClipboardSyncBridge? = null
     
@@ -2033,7 +2035,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         
         serviceScope.launch(Dispatchers.IO) {
             try {
-                initClipboardManager()
+                // Android 7.1 的系统 ClipboardManager 构造会创建 Handler，必须回到有 Looper 的主线程再建单例。
+                withContext(Dispatchers.Main) { ensureClipboardManagerInitialized() }
                 initAssociationEngine()
                 initSpeechRecognition()
 
@@ -2315,38 +2318,6 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
     }
     
-    private fun initClipboardManager() {
-        Log.d(TAG, "initClipboardManager: Starting initialization...")
-        try {
-            clipboardManager = ClipboardManager.getInstance(this)
-            clipboardItemsState.value = clipboardManager.clipboardItems.value
-            quickSendItemsState.value = clipboardManager.quickSendItems.value
-
-            serviceScope.launch {
-                clipboardManager.clipboardItems.collect { items ->
-                    clipboardItemsState.value = items
-                }
-            }
-            serviceScope.launch {
-                clipboardManager.quickSendItems.collect { items ->
-                    quickSendItemsState.value = items
-                    // 固定剪贴板不对插件开放：连条数变化也不投递 quick_send_changed 事件。
-                }
-            }
-            serviceScope.launch {
-                startClipboardSyncIfEnabled()
-                PluginManager.pluginInstancesFlow.collect {
-                    updateClipboardSync()
-                    refreshToolbarPluginButtons()
-                    closeToolPanelIfPluginGone()
-                }
-            }
-            Log.d(TAG, "initClipboardManager: Clipboard manager initialized successfully")
-        } catch (e: Exception) {
-            FileLogger.e(TAG, "initClipboardManager: Failed to initialize clipboard manager", e)
-        }
-    }
-
     private fun startClipboardSyncIfEnabled() {
         if (clipboardSyncBridge != null) return
         try {
@@ -3097,18 +3068,52 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         return ""
     }
 
+    /**
+     * 剪贴板单例、界面初值与持续收集器只启动一次，失败可重试。
+     *
+     * 以前初始化在 IO 协程里，Android 7.1 的系统 ClipboardManager 构造会创建 Handler，没有 Looper 的线程直接抛
+     * "Can't create handler inside thread that has not called Looper.prepare()"；异常被 catch 吞掉后单例没建成，
+     * clipboardItems/quickSendItems 的收集器也从未启动，于是复制和手动添加写进了数据库，键盘界面却永远不刷新。
+     * 现在统一在主线程入口里做，onStartInput 的 ensure 也走这里：单例建好后补启动收集器，不重复启动。
+     */
     private fun ensureClipboardManagerInitialized() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { ensureClipboardManagerInitialized() }
+            return
+        }
         if (!::clipboardManager.isInitialized) {
-            Log.d(TAG, "ensureClipboardManagerInitialized: Initializing clipboard manager synchronously")
             try {
                 clipboardManager = ClipboardManager.getInstance(this)
-                clipboardItemsState.value = clipboardManager.clipboardItems.value
-                quickSendItemsState.value = clipboardManager.quickSendItems.value
-                Log.d(TAG, "ensureClipboardManagerInitialized: Clipboard manager initialized")
             } catch (e: Exception) {
                 FileLogger.e(TAG, "ensureClipboardManagerInitialized: Failed to initialize clipboard manager", e)
+                return
             }
         }
+        // Compose 状态只能在主线程更新；先同步一次当前值，避免界面等到收集器第一次发射才刷新。
+        clipboardItemsState.value = clipboardManager.clipboardItems.value
+        quickSendItemsState.value = clipboardManager.quickSendItems.value
+        if (clipboardStateCollectorsStarted) return
+        clipboardStateCollectorsStarted = true
+        serviceScope.launch {
+            clipboardManager.clipboardItems.collect { items ->
+                clipboardItemsState.value = items
+            }
+        }
+        serviceScope.launch {
+            clipboardManager.quickSendItems.collect { items ->
+                quickSendItemsState.value = items
+                // 固定剪贴板不对插件开放：连条数变化也不投递 quick_send_changed 事件。
+            }
+        }
+        serviceScope.launch {
+            startClipboardSyncIfEnabled()
+            PluginManager.pluginInstancesFlow.collect {
+                updateClipboardSync()
+                refreshToolbarPluginButtons()
+                closeToolPanelIfPluginGone()
+            }
+        }
+        Log.d(TAG, "ensureClipboardManagerInitialized: Clipboard manager initialized")
     }
 
     override fun onCreateInputView(): View {
@@ -6745,6 +6750,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     }
 
     override fun onWindowHidden() {
+        if (::clipboardManager.isInitialized) clipboardManager.onKeyboardHidden()
         if (directBootLocked) {
             super.onWindowHidden()
             imeWindowShown = false

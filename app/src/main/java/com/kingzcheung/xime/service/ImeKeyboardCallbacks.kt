@@ -682,10 +682,14 @@ internal fun rememberImeKeyboardCallbacks(
                     service.openQuickSend(kaomoji = true)
                 },
                 onHideQuickSendForm = {
-                    val reopenEmoji = service.uiState.value.kaomojiDraft
+                    val uiState = service.uiState.value
+                    val reopenEmoji = uiState.kaomojiDraft
                     android.util.Log.d("QuickSendForm", "onHideQuickSendForm invoked (kaomoji=$reopenEmoji)")
                     service.closeQuickSend()
-                    service.keyboardViewModel.showOverlay(if (reopenEmoji) OverlayRoute.Emoji else OverlayRoute.Clipboard(0))
+                    // 表单可能已被键盘隐藏先一步收起：这时不要再把剪贴板面板记成下一次弹出的覆盖页。
+                    if (uiState.showQuickSendForm) {
+                        service.keyboardViewModel.showOverlay(if (reopenEmoji) OverlayRoute.Emoji else OverlayRoute.Clipboard(0))
+                    }
                 },
                 // 关闭表单时由 closeQuickSend 统一还原回车键。
                 onQuickSendFormFocusChange = { focused: Boolean ->

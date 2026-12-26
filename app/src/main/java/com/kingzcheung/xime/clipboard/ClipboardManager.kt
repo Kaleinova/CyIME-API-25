@@ -395,9 +395,8 @@ class ClipboardManager private constructor(private val context: Context) {
     @Volatile private var lastReadClipTimestamp = -1L
     /** 从这时起的复制都该由监听读到；没读到的就是漏了（无痕开关一变就从那时重新算，开着无痕时的复制不补）。 */
     @Volatile private var listeningSince = Long.MAX_VALUE
-    /** 弹出键盘时为哪一条复制补读过、补读了几次。 */
-    private var openTriedClip = -1L
-    private var openTries = 0
+    /** 弹出键盘时为哪一条复制补读过、补读了几次；键盘收起时 [onKeyboardHidden] 重开一次预算。 */
+    private val openReads = ClipboardOpenReadBudget()
 
     /**
      * 弹出键盘时补看一眼，只为补上键盘进程不在时的复制。先只看描述（复制时间、类型、标签），
@@ -425,9 +424,8 @@ class ClipboardManager private constructor(private val context: Context) {
         }
         val description = runCatching { androidClipboardManager.primaryClipDescription }.getOrNull() ?: return
         val timestamp = description.clipTimestamp()
-        if (timestamp != openTriedClip) { openTriedClip = timestamp; openTries = 0 }
         // 打开剪贴板面板就是要看刚复制的：不受弹出键盘的补读次数限制，读过的照样不再读。
-        if (openTries >= OPEN_READ_TRIES && !boardOpened) return
+        if (!openReads.allowsRead(timestamp, boardOpened)) return
         val plainText = (0 until description.mimeTypeCount).all {
             description.getMimeType(it) == ClipDescription.MIMETYPE_TEXT_PLAIN || description.getMimeType(it) == ClipDescription.MIMETYPE_TEXT_HTML
         }
@@ -435,9 +433,19 @@ class ClipboardManager private constructor(private val context: Context) {
                 smsCode = description.label == VerificationCodeSmsReceiver.CLIP_LABEL, plainText = plainText,
                 missed = timestamp <= 0 || timestamp >= listeningSince, boardOpened = boardOpened)
         ) {
-            openTries++
+            openReads.recordRead(timestamp)
             readClipboard(retries = 0, live = false)
         }
+    }
+
+    /**
+     * 键盘窗口真正收起：本次弹出会话结束，下一次弹出重新获得补读预算。
+     * Android 7.x 的剪贴板没有复制时间（恒为 0），同一条内容的时间永远不变；以前补读次数用完后再也不重置，
+     * 复制后收起键盘再打开就再也看不到。收起后也清掉 1.5 秒的“已经看过”节流，让下一次弹出能正常检查一次。
+     */
+    internal fun onKeyboardHidden() {
+        openReads.reset()
+        lastOpenCheckAt = Long.MIN_VALUE
     }
 
     private val _quickSendItems = MutableStateFlow<List<ClipboardItem>>(emptyList())

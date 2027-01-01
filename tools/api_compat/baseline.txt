@@ -15,6 +15,10 @@ API26	android.app.NotificationChannel	setDescription(Ljava/lang/String;)V
 API26	android.app.NotificationChannel	setShowBadge(Z)V
 API26	android.app.NotificationManager	createNotificationChannel(Landroid/app/NotificationChannel;)V
 API26	android.app.NotificationManager	getNotificationChannel(Ljava/lang/String;)Landroid/app/NotificationChannel;
+API27	android.app.WallpaperColors	getPrimaryColor()Landroid/graphics/Color;
+API27	android.app.WallpaperColors	getSecondaryColor()Landroid/graphics/Color;
+API27	android.app.WallpaperColors	getTertiaryColor()Landroid/graphics/Color;
+API27	android.app.WallpaperManager	getWallpaperColors(I)Landroid/app/WallpaperColors;
 API28	android.content.ClipboardManager	clearPrimaryClip()V
 API26	android.content.ContentResolver	query(Landroid/net/Uri;[Ljava/lang/String;Landroid/os/Bundle;Landroid/os/CancellationSignal;)Landroid/database/Cursor;
 API30	android.content.Context	getDisplay()Landroid/view/Display;
@@ -28,6 +32,7 @@ API33	android.content.pm.PackageManager$ComponentEnabledSetting	<init>(Landroid/
 API28	android.content.pm.SigningInfo	getApkContentsSigners()[Landroid/content/pm/Signature;
 API28	android.content.pm.SigningInfo	getSigningCertificateHistory()[Landroid/content/pm/Signature;
 API28	android.content.pm.SigningInfo	hasMultipleSigners()Z
+API26	android.graphics.Color	toArgb()I
 API28	android.graphics.ImageDecoder	createSource(Landroid/content/ContentResolver;Landroid/net/Uri;)Landroid/graphics/ImageDecoder$Source;
 API28	android.graphics.ImageDecoder	createSource(Ljava/io/File;)Landroid/graphics/ImageDecoder$Source;
 API28	android.graphics.ImageDecoder	decodeBitmap(Landroid/graphics/ImageDecoder$Source;Landroid/graphics/ImageDecoder$OnHeaderDecodedListener;)Landroid/graphics/Bitmap;
@@ -73,6 +78,7 @@ API29	android.media.AudioPlaybackCaptureConfiguration$Builder	addMatchingUsage(I
 API29	android.media.AudioPlaybackCaptureConfiguration$Builder	build()Landroid/media/AudioPlaybackCaptureConfiguration;
 API28	android.media.AudioRecord	getActiveMicrophones()Ljava/util/List;
 API29	android.media.AudioRecord$Builder	setAudioPlaybackCaptureConfig(Landroid/media/AudioPlaybackCaptureConfiguration;)Landroid/media/AudioRecord$Builder;
+API30	android.media.AudioRecord$Builder	setPrivacySensitive(Z)Landroid/media/AudioRecord$Builder;
 API29	android.media.AudioRecordingConfiguration	isClientSilenced()Z
 API28	android.media.MicrophoneInfo	getDescription()Ljava/lang/String;
 API28	android.media.MicrophoneInfo	getLocation()I
@@ -101,6 +107,7 @@ API31	android.os.VibratorManager	getDefaultVibrator()Landroid/os/Vibrator;
 API34	android.service.quicksettings.TileService	startActivityAndCollapse(Landroid/app/PendingIntent;)V
 API33	android.text.BoringLayout	<init>(Ljava/lang/CharSequence;Landroid/text/TextPaint;ILandroid/text/Layout$Alignment;FFLandroid/text/BoringLayout$Metrics;ZLandroid/text/TextUtils$TruncateAt;IZ)V
 API28	android.view.DisplayCutout	getSafeInsetBottom()I
+API27	android.view.InputDevice	isEnabled()Z
 API34	android.view.MotionEvent	getEventTimeNanos()J
 API35	android.view.ScrollFeedbackProvider	createProvider(Landroid/view/View;)Landroid/view/ScrollFeedbackProvider;
 API35	android.view.ScrollFeedbackProvider	onScrollLimit(IIIZ)V
@@ -114,12 +121,14 @@ API34	android.view.ViewTreeObserver	removeOnWindowVisibilityChangeListener(Landr
 API31	android.view.Window	setBackgroundBlurRadius(I)V
 API30	android.view.Window	setDecorFitsSystemWindows(Z)V
 API29	android.view.Window	setNavigationBarContrastEnforced(Z)V
+API28	android.view.Window	setNavigationBarDividerColor(I)V
 API29	android.view.Window	setStatusBarContrastEnforced(Z)V
 API28	android.view.WindowInsets	getDisplayCutout()Landroid/view/DisplayCutout;
 API30	android.view.WindowInsets	getInsets(I)Landroid/graphics/Insets;
 API30	android.view.WindowInsets	getInsetsIgnoringVisibility(I)Landroid/graphics/Insets;
 API29	android.view.WindowInsets	getMandatorySystemGestureInsets()Landroid/graphics/Insets;
 API29	android.view.WindowInsets	getTappableElementInsets()Landroid/graphics/Insets;
+API30	android.view.WindowInsets$Type	captionBar()I
 API30	android.view.WindowInsets$Type	mandatorySystemGestures()I
 API30	android.view.WindowInsets$Type	navigationBars()I
 API30	android.view.WindowInsets$Type	statusBars()I
@@ -138,6 +147,7 @@ API26	android.view.autofill.AutofillManager	commit()V
 API26	android.view.autofill.AutofillManager	notifyValueChanged(Landroid/view/View;ILandroid/view/autofill/AutofillValue;)V
 API26	android.view.autofill.AutofillManager	notifyViewEntered(Landroid/view/View;ILandroid/graphics/Rect;)V
 API26	android.view.autofill.AutofillManager	notifyViewExited(Landroid/view/View;I)V
+API27	android.view.autofill.AutofillManager	notifyViewVisibilityChanged(Landroid/view/View;IZ)V
 API26	android.view.autofill.AutofillManager	requestAutofill(Landroid/view/View;ILandroid/graphics/Rect;)V
 API34	android.view.inputmethod.CursorAnchorInfo	getVisibleLineBounds()Ljava/util/List;
 API34	android.view.inputmethod.DeleteGesture$Builder	<init>()V

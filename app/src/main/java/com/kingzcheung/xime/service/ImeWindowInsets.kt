@@ -508,7 +508,9 @@ internal fun configureImeWindowEdges(window: Window) {
     window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
     @Suppress("DEPRECATION")
     window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
-    window.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
+    if (AndroidPlatform.navigationBarDivider) {
+        window.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
+    }
     window.statusBarColor = android.graphics.Color.TRANSPARENT
     if (AndroidPlatform.barContrast) {
         window.isStatusBarContrastEnforced = false

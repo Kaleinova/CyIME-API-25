@@ -80,7 +80,7 @@ https://api.github.com/repos/<owner>/<repo>/check-runs/<check_run_id>/annotation
 ```
 
 annotation 里带着「API 级别 + 类.成员 + 调用方类」，够直接定位，不用下载 artifact；
-artifact `api-compat-report` 只是留全量清单（当前 186 条 + 数量）。
+artifact `api-compat-report` 只是留全量清单（当前 196 条 + 数量）。
 GitHub 每个步骤只保留前 10 条 `::error`，所以 `scan.py` 把全部新增条目按长度分块、最多发 9 条
 error（标题带「i/n」），同时写一份到 job summary（run 页面底部）；1.16.13 那批 77 条新增就是
 这么完整看到的。
@@ -134,6 +134,20 @@ app/third_party/cytranslate/arm64-v8a/libcytranslate.so
 Android 14 手写手势、`WindowMetrics`、`InlineContentView` 的布局属性等）都在既有的
 `AndroidPlatform` 能力位或 `@RequiresApi` + `runCatching` 守卫下；其中 `ScrollFeedbackProvider`
 三处是 AndroidX/Compose 库代码被 R8 内联到本项目类里的，库内按 SDK 版本守卫。
+
+## 1.16.14 同步新增的基线条目
+
+1.16.14 的 API 兼容性闸门新报了 10 条越级调用，已逐一核对并登记（基线 186 → 196 条）：
+
+| 条目 | 调用处 | 守卫 |
+| --- | --- | --- |
+| `WallpaperManager.getWallpaperColors` / `WallpaperColors.get{Primary,Secondary,Tertiary}Color` (27) | 莫奈取色从壁纸提色 | 只在 `AndroidPlatform.dynamicColor`（31）为真时走到 |
+| `android.graphics.Color.toArgb()` (26) | 同上、主题日志 | 调用点都在 `dynamicColor` 守卫内 |
+| `InputDevice.isEnabled()` (27) | 实体键盘检测 | `AndroidPlatform.inputDeviceEnabled`（之前 README 已记录，1.16.14 起才被闸门扫到，补进基线） |
+| `AutofillManager.notifyViewVisibilityChanged` (27) | Compose/AndroidX 内联 | 库内按 SDK 守卫 |
+| `AudioRecord$Builder.setPrivacySensitive` (30) | 独占麦克风重开 | `AndroidPlatform.exclusiveRecording` |
+| `WindowInsets$Type.captionBar()` (30) | 键盘底部 inset | `AndroidPlatform.windowInsetTypes` |
+| `Window.setNavigationBarDividerColor` (28) | `ImeWindowInsets.configureImeWindowEdges` | 新增 `AndroidPlatform.navigationBarDivider` |
 
 ## 已知需要人工确认的历史条目
 

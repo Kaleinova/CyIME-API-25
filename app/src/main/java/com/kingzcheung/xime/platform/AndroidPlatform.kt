@@ -249,6 +249,9 @@ object AndroidPlatform {
     /** 刘海/挖孔区适配（`LayoutParams.layoutInDisplayCutoutMode`，API 28）。 */
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
     val displayCutout: Boolean = sdk >= Build.VERSION_CODES.P
+    /** 导航栏分隔线颜色（`Window.setNavigationBarDividerColor`，API 28）；低版本没有这个方法。 */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
+    val navigationBarDivider: Boolean = sdk >= Build.VERSION_CODES.P
     /** `VibrationEffect` 与振幅控制（API 26）。低版本只能用 `Vibrator.vibrate(ms)`。 */
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
     val vibrationEffects: Boolean = sdk >= Build.VERSION_CODES.O
